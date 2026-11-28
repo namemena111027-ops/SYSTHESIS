@@ -36,6 +36,8 @@ export interface CallEnv {
   policy: DataPolicy;
   locale: Locale;
   convertToTraditional: boolean;
+  /** Precise tasks (math, code, facts) use low sampling temperature where the provider accepts one. */
+  precise?: boolean;
 }
 
 /** Fit history into a token budget, keeping the most recent turns (and never splitting tool call/result pairs). */
@@ -108,7 +110,7 @@ export async function callModel(run: Run, env: CallEnv, model: RegistryModel, sp
     effort: spec.effort,
     // Small-context models (e.g. local 4K) must leave room for the prompt.
     maxTokens: Math.min(spec.maxTokens ?? Math.min(model.maxOutputTokens ?? 8192, spec.target === "response" ? 8192 : 4096), model.contextTokens ? Math.floor(model.contextTokens * 0.35) : Infinity),
-    temperature: spec.temperature,
+    temperature: spec.temperature ?? (env.precise ? 0.1 : undefined),
     signal: run.signal,
   })) {
     if (chunk.type === "text") {

@@ -297,7 +297,13 @@ export class CognitiveCore {
     }
 
     // ── 7. execute ──
-    const env: CallEnv = { gateway: d.gateway, policy, locale, convertToTraditional: settings.localization.convertToTraditional };
+    const env: CallEnv = {
+      gateway: d.gateway,
+      policy,
+      locale,
+      convertToTraditional: settings.localization.convertToTraditional,
+      precise: ["math", "coding", "factual", "data_analysis"].includes(profile.primaryType),
+    };
     const systemFor = (role: StepRole, model: RegistryModel, toolsAvail?: string[]) => {
       const external = !getProvider(model.providerId)?.local;
       return buildSystemPrompt({
@@ -313,6 +319,7 @@ export class CognitiveCore {
         toolsAvailable: toolsAvail,
         redactionNote: [memoryNote, external && policy.redactForExternal ? "Note: sensitive identifiers in the user's message were masked before sending to you." : ""].filter(Boolean).join("\n") || null,
         allowUi: role === "answer" || role === "reviser" || role === "arbiter" || role === "agent",
+        compact: !!model.localSize || (model.contextTokens !== null && model.contextTokens <= 8192),
       });
     };
     const toolCtx: ToolContext = {

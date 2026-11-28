@@ -177,7 +177,7 @@ export async function runToolLoop(c: StrategyContext) {
   const cands = c.planned.candidatesFor("agent");
   announce(c, s, cands, "支援工具呼叫且分數最高的模型");
   const available: ToolDefinition[] = [];
-  for (const t of c.tools) if ((await t.available(c.toolCtx)).ok) available.push(t);
+  for (const t of c.tools) if ((await t.available({ ...c.toolCtx, config: c.toolCtx.config })).ok) available.push(t);
   const specs = available.map(toSpec);
   await executeGraph(c.run, [
     {

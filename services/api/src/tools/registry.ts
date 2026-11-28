@@ -4,7 +4,7 @@ import type { ToolSpec } from "../gateway/types.js";
 import type { Config } from "../config.js";
 import type { CredentialVault } from "../gateway/vault.js";
 import { truncate } from "../lib/util.js";
-import { runPython } from "./sandbox.js";
+import { runPython, sandboxAvailability } from "./sandbox.js";
 import { htmlToText, safeFetch } from "./net.js";
 import path from "node:path";
 
@@ -43,7 +43,7 @@ export interface ToolDefinition {
   parameters: Record<string, unknown>;
   risk: ToolRisk;
   requiresApproval: boolean;
-  available(ctx: Pick<ToolContext, "localOnly" | "vault" | "userId" | "searchKnowledge">): Promise<{ ok: boolean; reason?: string }>;
+  available(ctx: Pick<ToolContext, "localOnly" | "vault" | "userId" | "searchKnowledge"> & { config?: Config }): Promise<{ ok: boolean; reason?: string }>;
   run(args: Record<string, unknown>, ctx: ToolContext): Promise<ToolResult>;
 }
 
@@ -107,7 +107,7 @@ export const TOOLS: ToolDefinition[] = [
     parameters: { type: "object", properties: { code: { type: "string", description: "Complete Python source" } }, required: ["code"] },
     risk: "compute",
     requiresApproval: false,
-    available: always,
+    available: async (ctx) => (ctx.config ? sandboxAvailability(ctx.config.sandbox) : { ok: true }),
     async run(args, ctx) {
       const code = str(args, "code", 50_000);
       const r = await runPython(code, { ...ctx.config.sandbox, rootDir: path.join(ctx.config.dataDir, "sandbox") }, ctx.inputFiles, ctx.signal);

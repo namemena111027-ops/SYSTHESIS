@@ -23,6 +23,15 @@ export interface SandboxOptions {
   timeoutMs: number;
   memoryMb: number;
   networkIsolation: boolean;
+  /** Refuse to execute when network isolation is unavailable. */
+  requireIsolation?: boolean;
+}
+
+export function sandboxAvailability(opts: Pick<SandboxOptions, "networkIsolation" | "requireIsolation">): { ok: boolean; reason?: string } {
+  if (opts.requireIsolation && !canUnshare()) {
+    return { ok: false, reason: "此主機無法建立隔離的網路命名空間（例如 Docker 預設 seccomp 會阻擋），依設定 SANDBOX_NETWORK_ISOLATION=required 停用程式執行" };
+  }
+  return { ok: true };
 }
 
 export interface SandboxResult {
@@ -50,6 +59,8 @@ function canUnshare(): boolean {
 }
 
 export async function runPython(code: string, opts: SandboxOptions, inputFiles: { name: string; path: string }[] = [], signal?: AbortSignal): Promise<SandboxResult> {
+  const avail = sandboxAvailability(opts);
+  if (!avail.ok) return { stdout: "", stderr: avail.reason!, exitCode: -1, timedOut: false, durationMs: 0, networkIsolated: false, files: [] };
   const dir = path.join(opts.rootDir, newId("sbx"));
   mkdirSync(dir, { recursive: true });
   try {

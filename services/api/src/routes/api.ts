@@ -18,6 +18,7 @@ import { setSessionCookie, requireUser } from "../server.js";
 import { SESSION_COOKIE } from "../auth/auth.js";
 import { HttpError, newId } from "../lib/util.js";
 import { TOOLS } from "../tools/registry.js";
+import { sandboxAvailability } from "../tools/sandbox.js";
 import { collectSystemRun } from "../evaluation/service.js";
 
 export async function registerApiRoutes(f: FastifyInstance, app: App) {
@@ -53,7 +54,7 @@ export async function registerApiRoutes(f: FastifyInstance, app: App) {
       database: app.db.driver,
       embeddings: app.embedder.status,
       localInference: local,
-      sandbox: { networkIsolation: app.config.sandbox.networkIsolation, python: app.config.sandbox.python },
+      sandbox: { networkIsolation: app.config.sandbox.networkIsolation, requireIsolation: app.config.sandbox.requireIsolation, available: sandboxAvailability(app.config.sandbox).ok },
       masterKey: app.config.masterKeySource,
     };
   });
@@ -376,7 +377,7 @@ export async function registerApiRoutes(f: FastifyInstance, app: App) {
     const u = requireUser(req);
     return Promise.all(
       TOOLS.map(async (t) => {
-        const a = await t.available({ localOnly: false, vault: app.vault, userId: u.id, searchKnowledge: async () => [] });
+        const a = await t.available({ localOnly: false, vault: app.vault, userId: u.id, searchKnowledge: async () => [], config: app.config });
         return { name: t.name, title: t.title, description: t.description, risk: t.risk, requiresApproval: t.requiresApproval, available: a.ok, unavailableReason: a.reason ?? null };
       }),
     );

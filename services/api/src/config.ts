@@ -27,7 +27,7 @@ export interface Config {
   localInferenceUrl: string;
   localInferenceAdminUrl: string;
   webDist: string | null;
-  sandbox: { python: string; networkIsolation: boolean; timeoutMs: number; memoryMb: number };
+  sandbox: { python: string; networkIsolation: boolean; requireIsolation: boolean; timeoutMs: number; memoryMb: number };
   embeddings: { enabled: boolean; model: string; cacheDir: string };
   publicOrigin: string | null;
   evalDatasetsDir: string;
@@ -72,7 +72,10 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     webDist: process.env.WEB_DIST ?? (existsSync(webDistDefault) ? webDistDefault : null),
     sandbox: {
       python: process.env.SANDBOX_PYTHON ?? (existsSync(path.join(dataDir, "sandbox-venv/bin/python")) ? path.join(dataDir, "sandbox-venv/bin/python") : "python3"),
-      networkIsolation: bool(process.env.SANDBOX_NETWORK_ISOLATION, true),
+      // "required": refuse to run code if a network namespace cannot be created;
+      // "preferred": isolate when possible and say so in every result; "off": never isolate.
+      networkIsolation: (process.env.SANDBOX_NETWORK_ISOLATION ?? (env === "production" ? "required" : "preferred")) !== "off",
+      requireIsolation: (process.env.SANDBOX_NETWORK_ISOLATION ?? (env === "production" ? "required" : "preferred")) === "required",
       timeoutMs: Number(process.env.SANDBOX_TIMEOUT_MS ?? 15000),
       memoryMb: Number(process.env.SANDBOX_MEMORY_MB ?? 512),
     },
