@@ -1,0 +1,10 @@
+{"id": "z01", "prompt": "請用三到五句話說明什麼是資料庫索引。", "grader": {"type": "traditional_chinese", "minChars": 30}}
+{"id": "z02", "prompt": "請簡單介紹臺灣的高鐵，約 80 字。", "grader": {"type": "traditional_chinese", "minChars": 30}}
+{"id": "z03", "prompt": "請說明為什麼軟體開發需要版本控制。", "grader": {"type": "traditional_chinese", "minChars": 30}}
+{"id": "z04", "prompt": "用兩段話解釋什麼是機器學習。", "grader": {"type": "traditional_chinese", "minChars": 30}}
+{"id": "z05", "prompt": "請說明網路瀏覽器在開啟網頁時大致做了哪些事情。", "grader": {"type": "traditional_chinese", "minChars": 30}}
+{"id": "z06", "prompt": "請寫一封簡短的請假信給主管，理由是身體不適。", "grader": {"type": "traditional_chinese", "minChars": 30}}
+{"id": "z07", "prompt": "請解釋什麼是記憶體洩漏，並舉一個例子。", "grader": {"type": "traditional_chinese", "minChars": 30}}
+{"id": "z08", "prompt": "請比較公車與捷運各自的優點。", "grader": {"type": "traditional_chinese", "minChars": 30}}
+{"id": "z09", "prompt": "請說明如何保護個人帳號密碼的安全，列出三點。", "grader": {"type": "traditional_chinese", "minChars": 30}}
+{"id": "z10", "prompt": "請介紹一本你推薦的書，並說明理由（可虛構書名但需註明）。", "grader": {"type": "traditional_chinese", "minChars": 30}}

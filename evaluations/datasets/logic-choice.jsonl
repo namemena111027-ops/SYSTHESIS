@@ -1,0 +1,12 @@
+{"id": "l01", "prompt": "所有的貓都是哺乳動物。所有的哺乳動物都是動物。下列何者一定為真？\nA. 所有動物都是貓\nB. 所有貓都是動物\nC. 有些動物不是哺乳動物\nD. 所有哺乳動物都是貓", "grader": {"type": "choice", "answer": "B"}}
+{"id": "l02", "prompt": "If it rains, the ground gets wet. The ground is not wet. What can we conclude?\nA. It rained\nB. It did not rain\nC. The ground is dry because of the sun\nD. Nothing can be concluded", "grader": {"type": "choice", "answer": "B"}}
+{"id": "l03", "prompt": "小華比小明高，小明比小強高。誰最矮？\nA. 小華\nB. 小明\nC. 小強\nD. 無法判斷", "grader": {"type": "choice", "answer": "C"}}
+{"id": "l04", "prompt": "數列 2, 6, 12, 20, 30, ? 的下一項是？\nA. 40\nB. 42\nC. 44\nD. 36", "grader": {"type": "choice", "answer": "B"}}
+{"id": "l05", "prompt": "Some doctors are runners. All runners are early risers. Which must be true?\nA. All doctors are early risers\nB. Some doctors are early risers\nC. No doctors are early risers\nD. All early risers are doctors", "grader": {"type": "choice", "answer": "B"}}
+{"id": "l06", "prompt": "一個籃子裡有 5 顆紅球和 3 顆藍球。至少要取出幾顆球（不看顏色），才能保證拿到兩顆同色的球？\nA. 2\nB. 3\nC. 4\nD. 6", "grader": {"type": "choice", "answer": "B"}}
+{"id": "l07", "prompt": "「並非所有學生都喜歡數學」等價於：\nA. 所有學生都不喜歡數學\nB. 有些學生不喜歡數學\nC. 有些學生喜歡數學\nD. 沒有學生喜歡數學", "grader": {"type": "choice", "answer": "B"}}
+{"id": "l08", "prompt": "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much is the ball?\nA. $0.10\nB. $0.05\nC. $0.15\nD. $1.00", "grader": {"type": "choice", "answer": "B"}}
+{"id": "l09", "prompt": "今天是星期三，100 天後是星期幾？\nA. 星期四\nB. 星期五\nC. 星期六\nD. 星期日", "grader": {"type": "choice", "answer": "B"}}
+{"id": "l10", "prompt": "If all Bloops are Razzies and all Razzies are Lazzies, then all Bloops are definitely Lazzies. This statement is:\nA. True\nB. False\nC. Uncertain\nD. Contradictory", "grader": {"type": "choice", "answer": "A"}}
+{"id": "l11", "prompt": "五個人排成一列，甲一定要站在乙的左邊（不一定相鄰），共有幾種排法？\nA. 120\nB. 60\nC. 24\nD. 48", "grader": {"type": "choice", "answer": "B"}}
+{"id": "l12", "prompt": "Which number does not belong: 3, 5, 7, 9, 11?\nA. 3\nB. 5\nC. 9\nD. 11", "grader": {"type": "choice", "answer": "C"}}

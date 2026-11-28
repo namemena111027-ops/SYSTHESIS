@@ -30,6 +30,7 @@ export interface Config {
   sandbox: { python: string; networkIsolation: boolean; timeoutMs: number; memoryMb: number };
   embeddings: { enabled: boolean; model: string; cacheDir: string };
   publicOrigin: string | null;
+  evalDatasetsDir: string;
 }
 
 function loadMasterKey(env: Config["env"], dataDir: string): { key: Buffer; source: Config["masterKeySource"] } {
@@ -81,6 +82,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
       cacheDir: process.env.EMBEDDINGS_CACHE_DIR ?? path.join(dataDir, "hf-cache"),
     },
     publicOrigin: process.env.PUBLIC_ORIGIN ?? null,
+    evalDatasetsDir: process.env.EVAL_DATASETS_DIR ?? path.join(REPO_ROOT, "evaluations", "datasets"),
     ...overrides,
   };
 }

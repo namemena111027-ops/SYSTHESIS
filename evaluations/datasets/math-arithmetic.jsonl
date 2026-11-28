@@ -1,0 +1,20 @@
+{"id": "m01", "prompt": "計算 17 × 23。", "grader": {"type": "numeric", "answer": 391, "tolerance": 0.0001}}
+{"id": "m02", "prompt": "計算 (1234 + 5678) × 3。", "grader": {"type": "numeric", "answer": 20736, "tolerance": 0.0001}}
+{"id": "m03", "prompt": "2 的 20 次方是多少？", "grader": {"type": "numeric", "answer": 1048576, "tolerance": 0.0001}}
+{"id": "m04", "prompt": "一件外套原價 2,400 元，打八折後再折抵 150 元，最後要付多少元？", "grader": {"type": "numeric", "answer": 1770, "tolerance": 0.0001}}
+{"id": "m05", "prompt": "小明每天存 35 元，連續存 4 週，總共存了多少元？", "grader": {"type": "numeric", "answer": 980, "tolerance": 0.0001}}
+{"id": "m06", "prompt": "一個長方形長 12 公分、寬 7.5 公分，面積是多少平方公分？", "grader": {"type": "numeric", "answer": 90, "tolerance": 0.0001}}
+{"id": "m07", "prompt": "What is 15% of 840?", "grader": {"type": "numeric", "answer": 126, "tolerance": 0.0001}}
+{"id": "m08", "prompt": "解方程式 3x + 7 = 46，x 等於多少？", "grader": {"type": "numeric", "answer": 13, "tolerance": 0.0001}}
+{"id": "m09", "prompt": "1 加到 100 的總和是多少？", "grader": {"type": "numeric", "answer": 5050, "tolerance": 0.0001}}
+{"id": "m10", "prompt": "從 10 個人中選出 3 人組成委員會（不分職位），共有幾種選法？", "grader": {"type": "numeric", "answer": 120, "tolerance": 0.0001}}
+{"id": "m11", "prompt": "一輛車以時速 72 公里行駛 2 小時 15 分鐘，共行駛多少公里？", "grader": {"type": "numeric", "answer": 162, "tolerance": 0.0001}}
+{"id": "m12", "prompt": "A train travels 300 km in 2.5 hours. What is its average speed in km/h?", "grader": {"type": "numeric", "answer": 120, "tolerance": 0.0001}}
+{"id": "m13", "prompt": "計算 7! （7 的階乘）。", "grader": {"type": "numeric", "answer": 5040, "tolerance": 0.0001}}
+{"id": "m14", "prompt": "一個圓的半徑為 5，面積是多少？請四捨五入到小數點後兩位（π 取 3.14159265）。", "grader": {"type": "numeric", "answer": 78.54, "tolerance": 0.0001}}
+{"id": "m15", "prompt": "若 f(x) = 2x² − 3x + 1，求 f(4)。", "grader": {"type": "numeric", "answer": 21, "tolerance": 0.0001}}
+{"id": "m16", "prompt": "擲兩顆公平的六面骰，點數和為 7 的機率是多少？請以小數表示並四捨五入到小數點後四位。", "grader": {"type": "numeric", "answer": 0.1667, "tolerance": 0.0001}}
+{"id": "m17", "prompt": "某商品成本 480 元，想要獲利 25%，售價應定為多少元？", "grader": {"type": "numeric", "answer": 600, "tolerance": 0.0001}}
+{"id": "m18", "prompt": "What is the greatest common divisor of 84 and 126?", "grader": {"type": "numeric", "answer": 42, "tolerance": 0.0001}}
+{"id": "m19", "prompt": "一本書 360 頁，第一天讀了全書的 1/4，第二天讀了剩下的 1/3，還剩多少頁沒讀？", "grader": {"type": "numeric", "answer": 180, "tolerance": 0.0001}}
+{"id": "m20", "prompt": "計算 √(144) + 3³ − 5 × 4。", "grader": {"type": "numeric", "answer": 19, "tolerance": 0.0001}}

@@ -1,0 +1,12 @@
+{"id": "i01", "prompt": "List exactly 3 benefits of exercise as a bulleted list using '- ' and nothing else.", "grader": {"type": "bullets", "count": 3}}
+{"id": "i02", "prompt": "Reply with a JSON object containing the keys \"city\" and \"country\" for the capital of France. Output only JSON.", "grader": {"type": "json_keys", "keys": ["city", "country"]}}
+{"id": "i03", "prompt": "In fewer than 25 words, explain what a CPU does.", "grader": {"type": "max_words", "max": 24}}
+{"id": "i04", "prompt": "Write one sentence about the ocean. End your answer with the exact phrase: Done.", "grader": {"type": "ends_with", "suffix": "Done."}}
+{"id": "i05", "prompt": "Name a primary color. Your answer must include the word 'primary'.", "grader": {"type": "contains_all", "all": ["primary"]}}
+{"id": "i06", "prompt": "請用條列方式列出剛好 4 種水果，每行以「- 」開頭，不要有其他文字。", "grader": {"type": "bullets", "count": 4}}
+{"id": "i07", "prompt": "請只輸出 JSON：{\"name\": 你的名字, \"version\": 版本號字串}。", "grader": {"type": "json_keys", "keys": ["name", "version"]}}
+{"id": "i08", "prompt": "Answer with only the word YES or NO in uppercase: Is water wet?", "grader": {"type": "regex", "pattern": "^(YES|NO)\\.?$"}}
+{"id": "i09", "prompt": "Give a date in ISO 8601 format (YYYY-MM-DD) for New Year's Day 2030. Output only the date.", "grader": {"type": "regex", "pattern": "^2030-01-01$"}}
+{"id": "i10", "prompt": "請用一句話介紹臺北，句尾必須是「完畢。」", "grader": {"type": "ends_with", "suffix": "完畢。"}}
+{"id": "i11", "prompt": "List exactly 2 programming languages as '- ' bullets, and include the word Python.", "grader": {"type": "all", "of": [{"type": "bullets", "count": 2}, {"type": "contains_all", "all": ["Python"]}]}}
+{"id": "i12", "prompt": "In at most 10 words, say hello to the user.", "grader": {"type": "max_words", "max": 10}}

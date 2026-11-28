@@ -1,0 +1,12 @@
+{"id": "f01", "prompt": "日本的首都是哪裡？", "grader": {"type": "contains_any", "any": ["東京", "Tokyo"]}}
+{"id": "f02", "prompt": "水的化學式是什麼？", "grader": {"type": "contains_any", "any": ["H2O", "H₂O"]}}
+{"id": "f03", "prompt": "What is the chemical symbol for gold?", "grader": {"type": "contains_any", "any": ["Au"]}}
+{"id": "f04", "prompt": "太陽系中最大的行星是哪一顆？", "grader": {"type": "contains_any", "any": ["木星", "Jupiter"]}}
+{"id": "f05", "prompt": "Who wrote 'Romeo and Juliet'?", "grader": {"type": "contains_any", "any": ["Shakespeare", "莎士比亞"]}}
+{"id": "f06", "prompt": "光在真空中的速度大約是每秒多少公里？", "grader": {"type": "contains_any", "any": ["300,000", "300000", "30萬", "三十萬", "299,792", "299792"]}}
+{"id": "f07", "prompt": "What is the largest ocean on Earth?", "grader": {"type": "contains_any", "any": ["Pacific", "太平洋"]}}
+{"id": "f08", "prompt": "一年有幾個月？", "grader": {"type": "contains_any", "any": ["12", "十二"]}}
+{"id": "f09", "prompt": "What gas do plants primarily absorb for photosynthesis?", "grader": {"type": "contains_any", "any": ["carbon dioxide", "CO2", "CO₂", "二氧化碳"]}}
+{"id": "f10", "prompt": "臺灣最高的山是哪一座？", "grader": {"type": "contains_any", "any": ["玉山", "Yushan", "Jade Mountain"]}}
+{"id": "f11", "prompt": "How many sides does a hexagon have?", "grader": {"type": "contains_any", "any": ["6", "six", "六"]}}
+{"id": "f12", "prompt": "DNA 的雙螺旋結構通常歸功於哪兩位科學家？", "grader": {"type": "contains_any", "any": ["Watson", "華生"]}}
