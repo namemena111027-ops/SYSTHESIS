@@ -274,15 +274,46 @@ interface Brief {
   keep?: string[];
 }
 
-function parseBrief(text: string): Brief | null {
+/** Repetition loops (e.g. "camera_z: 0, camera_x: 0, …") are a typical small-model failure. */
+function degenerate(t: string): boolean {
+  const parts = t.split(/[,，\s]+/).filter(Boolean);
+  if (parts.length < 12) return false;
+  return new Set(parts).size / parts.length < 0.35;
+}
+
+const clean = (v: unknown) =>
+  typeof v === "string" ? v.replace(/^\s*\{?\\?"?[a-z_ ]+:\s*/i, "").replace(/[{}\\"]+/g, "").replace(/\s+/g, " ").trim().slice(0, 900) : "";
+
+export function parseBrief(text: string): Brief | null {
   const m = text.match(/\{[\s\S]*\}/);
-  if (!m) return null;
-  try {
-    const j = JSON.parse(m[0]) as Partial<Brief>;
-    return j.prompt ? { brief: j.brief ?? "", prompt: j.prompt, aspect: j.aspect, keep: j.keep } : null;
-  } catch {
-    return null;
+  if (m) {
+    try {
+      const j = JSON.parse(m[0]) as Partial<Brief>;
+      const prompt = clean(j.prompt);
+      if (prompt && !degenerate(prompt)) return { brief: clean(j.brief), prompt, aspect: typeof j.aspect === "string" && /^\d+:\d+$/.test(j.aspect.trim()) ? j.aspect.trim() : undefined, keep: Array.isArray(j.keep) ? j.keep.filter((k) => typeof k === "string") : undefined };
+    } catch {
+      /* fall through to lenient extraction */
+    }
   }
+  const pm = text.match(/"prompt"\s*:\s*"((?:[^"\\]|\\.){10,900})"/);
+  const prompt = clean(pm?.[1]);
+  if (prompt && !degenerate(prompt)) {
+    const bm = text.match(/"brief"\s*:\s*"((?:[^"\\]|\\.){0,900})"/);
+    const am = text.match(/(\d{1,2}:\d{1,2})/);
+    return { brief: clean(bm?.[1]), prompt, aspect: am?.[1] };
+  }
+  return null;
+}
+
+/** Rule-based fallback when the model cannot produce a usable brief. Labelled as such in the output. */
+export function compileBriefFromText(userText: string): Brief {
+  const t = userText.replace(/^(請|幫我|帮我|please)\s*/i, "").replace(/(畫|画|生成|產生|製作)(一張|一幅|一個)?/, "").trim();
+  const aspect = /直式|直幅|手機桌布|portrait|海報/i.test(userText) ? "2:3" : /橫幅|寬螢幕|電影感|landscape|cinematic/i.test(userText) ? "16:9" : "1:1";
+  return {
+    brief: "（模型未能產生可用的結構化簡報；以下提示詞由規則式編譯器依你的原文整理，建議在送出前自行補充細節。）",
+    prompt: `${t}, highly detailed, coherent composition, professional lighting`,
+    aspect,
+  };
 }
 
 const ART_DIRECTOR_TASK = (target: string) =>
@@ -308,6 +339,7 @@ export async function runStudio(c: StrategyContext, handoff: boolean) {
           messages: [...c.messages.slice(0, -1), { ...c.messages.at(-1)!, content: [...c.messages.at(-1)!.content, { type: "text", text: `\n\n${ART_DIRECTOR_TASK(target)}` }] }],
           effort: "medium",
           target: "step",
+          maxTokens: 700,
         });
         return r.text;
       },
@@ -317,7 +349,7 @@ export async function runStudio(c: StrategyContext, handoff: boolean) {
           {
             step: imageStep,
             run: async (inputs: Map<string, string>) => {
-              const brief = parseBrief(inputs.get("art_director") ?? "") ?? { brief: "", prompt: c.userText };
+              const brief = parseBrief(inputs.get("art_director") ?? "") ?? compileBriefFromText(c.userText);
               c.run.emit({ type: "model.started", stepId: imageStep.id, providerId: imageStep.providerId!, modelId: imageStep.modelId! });
               const refs = c.messages.at(-1)!.content.filter((p): p is Extract<ContentPart, { type: "image" }> => p.type === "image");
               const t0 = Date.now();
@@ -344,7 +376,7 @@ export async function runStudio(c: StrategyContext, handoff: boolean) {
   ]);
   if (handoff) {
     const raw = c.run.record.steps.find((s) => s.id === "art_director")?.output ?? "";
-    const brief = parseBrief(raw) ?? { brief: "（藝術總監步驟未回傳結構化結果，以下為原始輸出）", prompt: raw.trim() || c.userText };
+    const brief = parseBrief(raw) ?? compileBriefFromText(c.userText);
     const ar = brief.aspect && /^\d+:\d+$/.test(brief.aspect) ? ` --ar ${brief.aspect}` : "";
     const mjPrompt = `${brief.prompt.replace(/\s+--\w+.*$/, "")}${ar}`;
     const pkg = `# Midjourney 創作交接\n\n## 視覺簡報\n${brief.brief}\n\n## 提示詞\n\`\`\`\n${mjPrompt}\n\`\`\`\n${brief.keep?.length ? `\n## 不可改動的特徵\n${brief.keep.map((k) => `- ${k}`).join("\n")}\n` : ""}\n## 使用方式\n1. 在 Midjourney 官方服務貼上上方提示詞（參數請以官方最新文件為準）。\n2. 生成後把結果圖片上傳回 SYNTHESIS，即可進行一致性檢查、比較與後續修改。\n\n> SYNTHESIS 未取得 Midjourney 的 API 授權，因此不會自動代你操作 Midjourney。\n`;

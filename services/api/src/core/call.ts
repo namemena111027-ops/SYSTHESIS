@@ -81,7 +81,7 @@ export function adaptMessages(messages: RunMessage[], model: RegistryModel, poli
   };
   const out = messages.map((m) => ({ ...m, content: m.content.map(fix) }));
   const ctx = model.contextTokens ?? 128_000;
-  const budget = Math.min(Math.floor(ctx * 0.6), 60_000);
+  const budget = Math.min(Math.floor(ctx * 0.45), 60_000);
   return { messages: fitHistory(out, budget), redactions };
 }
 
@@ -106,7 +106,8 @@ export async function callModel(run: Run, env: CallEnv, model: RegistryModel, sp
     messages,
     tools: spec.tools,
     effort: spec.effort,
-    maxTokens: spec.maxTokens ?? Math.min(model.maxOutputTokens ?? 8192, spec.target === "response" ? 8192 : 4096),
+    // Small-context models (e.g. local 4K) must leave room for the prompt.
+    maxTokens: Math.min(spec.maxTokens ?? Math.min(model.maxOutputTokens ?? 8192, spec.target === "response" ? 8192 : 4096), model.contextTokens ? Math.floor(model.contextTokens * 0.35) : Infinity),
     temperature: spec.temperature,
     signal: run.signal,
   })) {

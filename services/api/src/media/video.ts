@@ -161,3 +161,17 @@ export async function analyzeVideo(file: string, outDir: string, opts: { slowFac
   ].join("\n");
   return { summary, text, meta, scenes, anomalies, keyframes, artifacts };
 }
+
+/** Deterministic findings rendered by SYNTHESIS itself (not by a model). */
+export function reportMarkdown(name: string, r: VideoReport, frameUrl: (t: number) => string | undefined): string {
+  const rows = r.anomalies.slice(0, 20).map((a) => {
+    const url = frameUrl(a.t);
+    return `| ${fmt(a.t)} | ${a.kind === "flicker" ? "閃爍／來回跳動" : a.kind === "jump" ? "畫面突變" : "凍結"} | ${a.value} | ${a.detail}${url ? ` [畫面](${url})` : ""} |`;
+  });
+  return [
+    `### 🎞️ 影片處理結果（ffmpeg 實測）：${name}`,
+    `${r.summary}。${r.scenes.length ? `場景切換於 ${r.scenes.slice(0, 8).map((s) => fmt(s.t)).join("、")}。` : ""}`,
+    r.anomalies.length ? ["| 時間 | 類型 | 差異值 | 說明 |", "|---|---|---|---|", ...rows].join("\n") : "未偵測到非場景切換造成的畫面突變、閃爍或長時間凍結。",
+    "> 以上由逐幀亮度差異的穩健統計（中位數＋MAD）計算，屬確定性畫面分析，不代表語意判斷；請對照關鍵幀確認。",
+  ].join("\n\n");
+}

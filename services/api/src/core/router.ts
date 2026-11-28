@@ -14,7 +14,10 @@ export interface RouteRequest {
   usableProviders: Set<string>;
   localModels: string[];
   requiredFeatures: Feature[];
+  /** Text tokens (images excluded). */
   estimatedInputTokens: number;
+  /** Images in the request: ~800 tokens each for vision models, a short placeholder for text-only models. */
+  imageCount?: number;
   expectedOutputTokens: number;
   perCallBudgetUsd: number;
   /** Manual mode pins. */
@@ -95,13 +98,14 @@ export class Router {
       if (!req.usableProviders.has(m.providerId)) fail(m.providerId === "local" ? "本地推論端點無法連線" : "提供者尚未連接或暫時停用（斷路器開啟）");
       if (m.providerId === "local" && req.usableProviders.has("local") && !req.localModels.includes(m.modelId)) fail("本地端點未提供此模型");
       for (const f of req.requiredFeatures) if (!m.features.includes(f)) fail(`不支援所需能力：${f}`);
-      if (m.contextTokens !== null && req.estimatedInputTokens > m.contextTokens * 0.9) fail(`上下文不足（約 ${req.estimatedInputTokens} tokens > ${m.contextTokens}）`);
+      const need = req.estimatedInputTokens + (req.imageCount ?? 0) * (m.features.includes("vision") ? 800 : 20);
+      if (m.contextTokens !== null && need > m.contextTokens * 0.9) fail(`上下文不足（約 ${need} tokens > ${m.contextTokens}）`);
       const evaluated = DIMENSIONS.some((d) => (obs.get(`${m.providerId}/${m.modelId}`)?.get(d)?.trials ?? 0) > 0);
       if (m.origin === "discovered" && !evaluated && req.mode !== "manual") fail("自動探索到的模型尚未評測，只能在專家模式手動選用");
       if (req.pin?.providerId && req.pin.providerId !== m.providerId) fail("專家模式指定了其他提供者");
       if (req.pin?.modelId && req.pin.modelId !== m.modelId) fail("專家模式指定了其他模型");
 
-      const est = estimateCost(m.providerId, m.modelId, req.estimatedInputTokens, req.expectedOutputTokens);
+      const est = estimateCost(m.providerId, m.modelId, need, req.expectedOutputTokens);
       if (est.usd > req.perCallBudgetUsd) fail(`預估成本 $${est.usd.toFixed(4)} 超過單次預算 $${req.perCallBudgetUsd.toFixed(2)}`);
 
       const scores = await this.registry.scores(m);

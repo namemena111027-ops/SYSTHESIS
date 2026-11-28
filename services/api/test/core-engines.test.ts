@@ -143,3 +143,13 @@ describe("capability priors", () => {
     expect(prior(ds, "math")).toEqual(math);
   });
 });
+
+describe("studio brief parsing", async () => {
+  const { parseBrief, compileBriefFromText } = await import("../src/core/strategies.js");
+  it("parses clean JSON and rejects degenerate repetition", () => {
+    expect(parseBrief('{"brief":"b","prompt":"rainy Taipei street at night, neon reflections","aspect":"16:9"}')).toMatchObject({ prompt: "rainy Taipei street at night, neon reflections", aspect: "16:9" });
+    const loop = `{"prompt":"${Array(40).fill("camera_z: 0, camera_x: 0").join(", ")}"}`;
+    expect(parseBrief(loop)).toBeNull();
+    expect(compileBriefFromText("幫我畫一張雨夜的臺北街頭插畫，電影感構圖").aspect).toBe("16:9");
+  });
+});

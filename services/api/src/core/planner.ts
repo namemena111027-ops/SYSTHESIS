@@ -45,10 +45,13 @@ export function makePlan(input: PlanInput): PlanOutput {
   const eligible = input.ranked.filter((r) => r.eligible);
   if (!eligible.length) {
     const why = [...new Set(input.ranked.flatMap((r) => r.reasons))].slice(0, 6);
+    const anyConnected = input.ranked.some((r) => !r.reasons.some((x) => x.includes("尚未連接") || x.includes("無法連線")));
     throw new PlanningError(
-      policy.localOnly
+      policy.localOnly && !anyConnected
         ? "私密模式需要可用的本地模型，但本地推論端點目前無法使用。SYNTHESIS 不會改用雲端模型。"
-        : "目前沒有可用的模型。請在「設定 → 模型提供者」連接至少一個提供者，或啟動本地推論服務。",
+        : anyConnected
+          ? "已連接的模型都不符合這個請求的條件（見下方原因）。可縮短內容、改用其他模式，或連接更合適的提供者。"
+          : "目前沒有可用的模型。請在「設定 → 模型提供者」連接至少一個提供者，或啟動本地推論服務。",
       why,
     );
   }
@@ -164,7 +167,7 @@ export function makePlan(input: PlanInput): PlanOutput {
     },
     steps,
     reasons,
-    candidates: input.ranked.slice(0, 12).map(Router.toCandidate),
+    candidates: input.ranked.slice(0, 40).map(Router.toCandidate),
     dataPolicy: { privacyMode: policy.privacyMode, localOnly: policy.localOnly, allowedProviders: policy.allowedProviders, memoryShared: policy.shareMemoryExternally },
     budget: { perRequestUsd: input.perRequestUsd, estimatedUsd: Math.round(estimatedUsd * 1e6) / 1e6, remainingDailyUsd: null },
   };

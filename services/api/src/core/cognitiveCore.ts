@@ -16,7 +16,7 @@ import type { ConversationStore } from "../store/conversations.js";
 import { titleFrom } from "../store/conversations.js";
 import type { SettingsStore } from "../store/settings.js";
 import { getTool, MODE_TOOLS, TOOLS, type ToolContext } from "../tools/registry.js";
-import { analyzeVideo, type VideoReport } from "../media/video.js";
+import { analyzeVideo, reportMarkdown, type VideoReport } from "../media/video.js";
 import type { ArtifactStore } from "./artifacts.js";
 import { callWithFallback, type CallEnv } from "./call.js";
 import { profileTask, type AttachmentSignal } from "./intent.js";
@@ -231,7 +231,9 @@ export class CognitiveCore {
     // ── 4–6. classify, route, plan ──
     const usable = await d.gateway.usableProviders(userId);
     const localModels = usable.has("local") ? await d.gateway.localModels(userId) : [];
-    const estIn = estimateTokens(JSON.stringify(messages).slice(0, 400_000)) + estimateTokens(documents.map((x2) => x2.text).join("\n")) + 1500;
+    const textOnly = messages.map((m) => ({ ...m, content: m.content.map((p) => (p.type === "image" ? { type: "text" as const, text: "[image]" } : p)) }));
+    const imageCount = messages.reduce((n, m) => n + m.content.filter((p) => p.type === "image").length, 0);
+    const estIn = estimateTokens(JSON.stringify(textOnly).slice(0, 400_000)) + estimateTokens(documents.map((x2) => x2.text).join("\n")) + 1500;
     const ranked = await d.router.rank(userId, {
       mode,
       profile,
@@ -240,6 +242,7 @@ export class CognitiveCore {
       localModels,
       requiredFeatures: [],
       estimatedInputTokens: estIn,
+      imageCount,
       expectedOutputTokens: mode === "instant" ? 500 : 1500,
       perCallBudgetUsd: settings.budget.perRequestUsd,
       pin: mode === "manual" ? { providerId: x.body.manual?.providerId, modelId: x.body.manual?.modelId } : undefined,
@@ -284,6 +287,13 @@ export class CognitiveCore {
         remainingMonthlyUsd: remainingMonthly,
       });
       if (decision !== "approved") throw new PlanningError(decision === "expired" ? "等待預算授權逾時，已停止。" : "你拒絕了超出預算的請求，已停止。", []);
+    }
+
+    // Measured video findings are presented by SYNTHESIS itself, independent of model quality.
+    for (const [i, rep] of videoReports.entries()) {
+      const frames = run.record.artifacts.filter((a) => a.kind === "video_frames" && typeof a.meta?.t === "number");
+      const frameUrl = (t: number) => frames.reduce<{ d: number; url?: string }>((best, a) => { const d = Math.abs((a.meta!.t as number) - t); return d < best.d ? { d, url: a.url } : best; }, { d: 0.25 }).url;
+      run.respond(`${reportMarkdown(files.filter((f) => f.kind === "video")[i]?.name ?? "影片", rep, frameUrl)}\n\n---\n\n**模型解讀：**\n\n`);
     }
 
     // ── 7. execute ──
@@ -398,7 +408,9 @@ export class CognitiveCore {
   }
 
   private async videoContext(run: Run, f: FileRow, userText: string): Promise<VideoReport | null> {
-    const slow = /(放慢|慢放|slow).{0,6}?(\d+)\s*(倍|x|×)/i.exec(userText);
+    const CN: Record<string, number> = { 一: 1, 二: 2, 兩: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+    const slowM = /(?:放慢|慢放|減速|slow(?:\s*down)?)[^\d一二兩两三四五六七八九十]{0,6}([\d.]+|[一二兩两三四五六七八九十])\s*(?:倍|x|×|times)/i.exec(userText);
+    const slow = slowM ? [slowM[0], "", String(CN[slowM[1]!] ?? Number(slowM[1]))] : null;
     run.emit({ type: "task.started", taskId: `video_${f.id}`, label: `影片處理：${f.name}` });
     try {
       const rep = await analyzeVideo(f.storage_path, path.join(this.d.config.dataDir, "media", run.requestId), { slowFactor: slow ? Number(slow[2]) : undefined, signal: run.signal });
