@@ -76,10 +76,20 @@ export async function buildServer(app: App): Promise<FastifyInstance> {
   await registerApiRoutes(f, app);
 
   if (app.config.webDist && existsSync(path.join(app.config.webDist, "index.html"))) {
-    await f.register(fastifyStatic, { root: app.config.webDist, prefix: "/", wildcard: false, maxAge: "1h", immutable: false });
+    // Files are resolved per request (wildcard), so a rebuilt bundle with new hashed names is served without a restart.
+    await f.register(fastifyStatic, {
+      root: app.config.webDist,
+      prefix: "/",
+      wildcard: true,
+      index: "index.html",
+      setHeaders: (res, filePath) => {
+        res.header("cache-control", /[\\/]assets[\\/]/.test(filePath) ? "public, max-age=31536000, immutable" : "no-cache");
+      },
+    });
     f.setNotFoundHandler((req, reply) => {
-      if (req.url.startsWith("/api/")) return reply.code(404).send({ error: "not found" });
-      return reply.type("text/html").sendFile("index.html", { maxAge: 0 });
+      // Never answer a missing asset or API route with the HTML shell (MIME confusion).
+      if (req.url.startsWith("/api/") || req.url.startsWith("/assets/") || /\.[a-z0-9]{2,5}(\?|$)/i.test(req.url)) return reply.code(404).send({ error: "not found" });
+      return reply.header("cache-control", "no-cache").type("text/html").sendFile("index.html");
     });
   }
   return f;
