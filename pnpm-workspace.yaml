@@ -1,0 +1,10 @@
+packages:
+  - "apps/*"
+  - "services/*"
+  - "packages/*"
+onlyBuiltDependencies:
+  - esbuild
+  - node-llama-cpp
+  - onnxruntime-node
+  - protobufjs
+  - sharp
