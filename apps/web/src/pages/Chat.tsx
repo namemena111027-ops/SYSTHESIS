@@ -298,7 +298,7 @@ function AssistantMessage({ m, last, streaming, onRegenerate, onSwitch, onImage 
     <div className={`msg assistant${last ? " last" : ""}`}>
       <div className="assistant-head">
         <Mark className="mark" size={22} />
-        <span>SYNTHESIS</span>
+        <span>SYNTHESIS Ω</span>
         {m.run?.plan && <span className="tiny muted">{STRATEGY_LABEL[m.run.plan.strategy]} · {modelsLine(m)}</span>}
       </div>
       {text ? <Markdown text={text} onImage={onImage} /> : m.status === "complete" ? <div className="muted small">（沒有文字回應）</div> : null}
@@ -323,9 +323,12 @@ function LiveAssistant({ live, onImage }: { live: LiveRun; onImage: (s: string) 
     <div className="msg assistant last">
       <div className="assistant-head">
         <Mark className="mark" size={22} />
-        <span>SYNTHESIS</span>
+        <span>SYNTHESIS Ω</span>
       </div>
       {live.status === "running" && <Progress run={live} />}
+      {Object.entries(live.queue).map(([id, d]) => (
+        <div key={id} className="notice small" role="status"><span className="spinner" />{d}</div>
+      ))}
       {live.notices.map((n, i) => (
         <div key={i} className="notice small"><Icon.info size={16} />{n}</div>
       ))}

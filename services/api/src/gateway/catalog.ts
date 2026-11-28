@@ -10,6 +10,8 @@
  * - Nothing here is random.
  */
 
+import type { ReasoningSpec } from "./reasoning.js";
+
 export const DIMENSIONS = [
   "general",
   "reasoning",
@@ -47,6 +49,13 @@ export interface CatalogModel {
   documentation: { url: string; status: string };
   /** Text-only image/video generators are not chat models. */
   kind: "chat" | "image";
+  /** Reasoning control as documented by the vendor (null/absent = no reasoning parameter). */
+  reasoning?: ReasoningSpec | null;
+  /**
+   * The vendor's highest configuration named in the SYNTHESIS Ω brief (e.g. GPT-6.2 Astra,
+   * Claude Fable 5.2). Used only as a tie-breaker in Ω MAX, never as a capability score.
+   */
+  maxConfig?: boolean;
 }
 
 /** The SYNTHESIS brief's initial division of labour — a hypothesis, explicitly not a ranking. */
@@ -56,6 +65,7 @@ export const BRIEF_HYPOTHESIS: Record<string, Dimension[]> = {
   deepseek: ["math", "reasoning"],
   anthropic: ["coding", "writing", "long_context"],
   doubao: ["chinese"],
+  xai: ["general"],
   meta: [],
   local: [],
 };
@@ -97,10 +107,11 @@ export const CATALOG: CatalogModel[] = [
   {
     providerId: "openai", modelId: "gpt-6.2-astra", displayName: "GPT-6.2 Astra", family: "GPT-6", tier: "flagship",
     features: ["tools", "vision", "reasoning", "streaming", "json"], modalities: { input: ["text", "image"], output: ["text"] },
-    contextTokens: null, maxOutputTokens: null,
+    contextTokens: 1_050_000, maxOutputTokens: 128_000,
     pricing: { inputPerMTok: 8, outputPerMTok: 40, source: "developers.openai.com/api/docs/pricing (standard, ≤272K)", asOf: "2026-11-28" },
-    license: "proprietary (API terms)", documentedEmphasis: ["reasoning", "general"], kind: "chat",
-    documentation: { url: "https://developers.openai.com/api/docs/models", status: `${OFFICIAL}; image input assumed from model family` },
+    license: "proprietary (API terms)", documentedEmphasis: ["reasoning", "general"], kind: "chat", maxConfig: true,
+    reasoning: { parameter: "reasoning.effort", levels: ["low", "medium", "high"], documentedMax: "high", unconfirmed: ["xhigh", "max"], source: "developers.openai.com reasoning guide (values are model-dependent: none…xhigh, max); the model page only states that `none` is rejected — xhigh/max are attempted and verified at runtime" },
+    documentation: { url: "https://developers.openai.com/api/docs/models/gpt-6.2-astra", status: `${OFFICIAL}; context 1,050,000 / max output 128,000 per model page` },
   },
   {
     providerId: "openai", modelId: "gpt-6.2-sol", displayName: "GPT-6.2 Sol", family: "GPT-6", tier: "balanced",
@@ -108,6 +119,7 @@ export const CATALOG: CatalogModel[] = [
     contextTokens: null, maxOutputTokens: null,
     pricing: { inputPerMTok: 2, outputPerMTok: 10, source: "developers.openai.com/api/docs/pricing (standard, ≤272K)", asOf: "2026-11-28" },
     license: "proprietary (API terms)", documentedEmphasis: ["general"], kind: "chat",
+    reasoning: { parameter: "reasoning.effort", levels: ["low", "medium", "high"], documentedMax: "high", unconfirmed: ["xhigh", "max"], source: "developers.openai.com reasoning guide (values are model-dependent: none…xhigh, max); the model page only states that `none` is rejected — xhigh/max are attempted and verified at runtime" },
     documentation: { url: "https://developers.openai.com/api/docs/models", status: `${OFFICIAL}; image input assumed from model family` },
   },
   {
@@ -125,18 +137,29 @@ export const CATALOG: CatalogModel[] = [
     documentedEmphasis: ["creativity"], kind: "image",
     documentation: { url: "https://developers.openai.com/api/docs/models", status: `${OFFICIAL}; per-image price not read` },
   },
-  // ───────── Google Gemini (aistudio.google.com/docs/models, /pricing) ─────────
+  // ───────── Google Gemini (aistudio.google.com/docs/models, /pricing, /thinking) ─────────
+  {
+    providerId: "gemini", modelId: "gemini-4-neon", displayName: "Gemini 4 Neon", family: "Gemini 4", tier: "flagship",
+    features: ["tools", "vision", "reasoning", "streaming", "json"], modalities: { input: ["text", "image", "video", "audio"], output: ["text"] },
+    contextTokens: null, maxOutputTokens: null,
+    pricing: { inputPerMTok: 3, outputPerMTok: 15, source: "aistudio.google.com/docs/whats-new-gemini-4-neon (standard paid tier)", asOf: "2026-11-28", note: "not on the free tier; output price includes thinking tokens" },
+    license: "proprietary (API terms)", documentedEmphasis: ["reasoning", "math"], kind: "chat", maxConfig: true,
+    reasoning: { parameter: "thinkingConfig.thinkingLevel", levels: ["low", "medium", "high", "xhigh"], documentedMax: "xhigh", unconfirmed: [], source: "aistudio.google.com/docs/thinking: gemini-4-neon accepts low/medium/high/xhigh (default high)" },
+    documentation: { url: "https://aistudio.google.com/docs/whats-new-gemini-4-neon", status: OFFICIAL },
+  },
   {
     providerId: "gemini", modelId: "gemini-4-carbon", displayName: "Gemini 4 Carbon", family: "Gemini 4", tier: "flagship",
     features: ["tools", "vision", "reasoning", "streaming", "json"], modalities: { input: ["text", "image", "video", "audio"], output: ["text"] },
     contextTokens: null, maxOutputTokens: null,
     pricing: { inputPerMTok: 2, outputPerMTok: 10, source: "aistudio.google.com/docs/pricing (paid tier)", asOf: "2026-11-28", note: "rises to $4/$20 on 2026-12-01" },
     license: "proprietary (API terms)", documentedEmphasis: ["reasoning"], kind: "chat",
+    reasoning: { parameter: "thinkingConfig.thinkingLevel", levels: ["low", "medium", "high"], documentedMax: "high", unconfirmed: [], source: "aistudio.google.com/docs/thinking: maximum depth on gemini-4-carbon is high (default medium)" },
     documentation: { url: "https://aistudio.google.com/docs/models", status: OFFICIAL },
   },
   {
     providerId: "gemini", modelId: "gemini-4-hydrogen", displayName: "Gemini 4 Hydrogen", family: "Gemini 4", tier: "balanced",
-    features: ["tools", "vision", "streaming", "json"], modalities: { input: ["text", "image", "video", "audio"], output: ["text"] },
+    reasoning: { parameter: "thinkingConfig.thinkingLevel", levels: ["low", "medium", "high", "xhigh"], documentedMax: "xhigh", unconfirmed: [], source: "aistudio.google.com/docs/thinking: gemini-4-hydrogen accepts low/medium/high/xhigh" },
+    features: ["tools", "vision", "reasoning", "streaming", "json"], modalities: { input: ["text", "image", "video", "audio"], output: ["text"] },
     contextTokens: null, maxOutputTokens: null,
     pricing: { inputPerMTok: 1.5, outputPerMTok: 7.5, source: "aistudio.google.com/docs/pricing (paid tier)", asOf: "2026-11-28" },
     license: "proprietary (API terms)", documentedEmphasis: ["general"], kind: "chat",
@@ -163,7 +186,8 @@ export const CATALOG: CatalogModel[] = [
     features: ["tools", "reasoning", "streaming", "json"], modalities: { input: ["text"], output: ["text"] },
     contextTokens: 1_000_000, maxOutputTokens: 384_000,
     pricing: { inputPerMTok: 1.32, outputPerMTok: 3.96, source: "api-docs.deepseek.com pricing (peak, cache miss)", asOf: "2026-11-28", note: "off-peak is half price" },
-    license: "proprietary API (open weights published separately)", documentedEmphasis: ["reasoning"], kind: "chat",
+    license: "proprietary API (open weights published separately)", documentedEmphasis: ["reasoning"], kind: "chat", maxConfig: true,
+    reasoning: { parameter: "reasoning_effort + thinking.type=enabled", levels: ["low", "high", "max"], documentedMax: "max", unconfirmed: [], source: "api-docs.deepseek.com/guides/thinking_mode: reasoning_effort low/high/max (medium→high, xhigh→high)" },
     documentation: { url: "https://api-docs.deepseek.com/quick_start/pricing", status: OFFICIAL },
   },
   {
@@ -172,15 +196,26 @@ export const CATALOG: CatalogModel[] = [
     contextTokens: 1_000_000, maxOutputTokens: 384_000,
     pricing: { inputPerMTok: 0.3, outputPerMTok: 1.2, source: "api-docs.deepseek.com pricing (peak, cache miss)", asOf: "2026-11-28", note: "off-peak is half price" },
     license: "proprietary API (open weights published separately)", documentedEmphasis: [], kind: "chat",
+    reasoning: { parameter: "reasoning_effort + thinking.type=enabled", levels: ["low", "high", "max"], documentedMax: "max", unconfirmed: [], source: "api-docs.deepseek.com/guides/thinking_mode: reasoning_effort low/high/max (medium→high, xhigh→high)" },
     documentation: { url: "https://api-docs.deepseek.com/quick_start/pricing", status: OFFICIAL },
   },
   // ───────── Anthropic (claude-api reference, cached 2026-11-03) ─────────
+  {
+    providerId: "anthropic", modelId: "claude-fable-5-2", displayName: "Claude Fable 5.2", family: "Claude 5", tier: "flagship",
+    features: ["tools", "vision", "reasoning", "streaming", "json"], modalities: { input: ["text", "image", "pdf"], output: ["text"] },
+    contextTokens: 1_000_000, maxOutputTokens: 128_000,
+    pricing: { inputPerMTok: 8, outputPerMTok: 40, source: "Anthropic pricing (claude-api reference, cached 2026-11-03)", asOf: "2026-11-03" },
+    license: "proprietary (API terms; 30-day retention required)", documentedEmphasis: ["reasoning", "coding", "long_context"], kind: "chat", maxConfig: true,
+    reasoning: { parameter: "output_config.effort", levels: ["low", "medium", "high", "xhigh", "max"], documentedMax: "max", unconfirmed: [], source: "Anthropic API reference (cached 2026-11-03): effort low/medium/high/xhigh/max" },
+    documentation: { url: "https://platform.claude.com/docs", status: "Anthropic API reference; not yet live-tested with a key" },
+  },
   {
     providerId: "anthropic", modelId: "claude-opus-5-5", displayName: "Claude Opus 5.5", family: "Claude 5", tier: "flagship",
     features: ["tools", "vision", "reasoning", "streaming", "json"], modalities: { input: ["text", "image", "pdf"], output: ["text"] },
     contextTokens: 1_000_000, maxOutputTokens: 128_000,
     pricing: { inputPerMTok: 4, outputPerMTok: 20, source: "Anthropic pricing (claude-api reference, cached 2026-11-03)", asOf: "2026-11-03" },
     license: "proprietary (API terms)", documentedEmphasis: ["coding", "reasoning"], kind: "chat",
+    reasoning: { parameter: "output_config.effort", levels: ["low", "medium", "high", "xhigh", "max"], documentedMax: "max", unconfirmed: [], source: "Anthropic API reference (cached 2026-11-03): effort low/medium/high/xhigh/max" },
     documentation: { url: "https://platform.claude.com/docs", status: "Anthropic API reference; not yet live-tested with a key" },
   },
   {
@@ -189,6 +224,7 @@ export const CATALOG: CatalogModel[] = [
     contextTokens: 1_000_000, maxOutputTokens: 128_000,
     pricing: { inputPerMTok: 2, outputPerMTok: 10, source: "Anthropic pricing (claude-api reference, cached 2026-11-03)", asOf: "2026-11-03" },
     license: "proprietary (API terms)", documentedEmphasis: ["coding"], kind: "chat",
+    reasoning: { parameter: "output_config.effort", levels: ["low", "medium", "high", "xhigh", "max"], documentedMax: "max", unconfirmed: [], source: "Anthropic API reference (cached 2026-11-03): effort low/medium/high/xhigh/max" },
     documentation: { url: "https://platform.claude.com/docs", status: "Anthropic API reference; not yet live-tested with a key" },
   },
   {
@@ -197,6 +233,7 @@ export const CATALOG: CatalogModel[] = [
     contextTokens: 1_000_000, maxOutputTokens: 128_000,
     pricing: { inputPerMTok: 0.1, outputPerMTok: 0.5, source: "Anthropic pricing (claude-api reference, cached 2026-11-03; ≤100K-token prompts)", asOf: "2026-11-03" },
     license: "proprietary (API terms)", documentedEmphasis: [], kind: "chat",
+    reasoning: { parameter: "output_config.effort", levels: ["low", "medium", "high", "xhigh", "max"], documentedMax: "max", unconfirmed: [], source: "Anthropic API reference (cached 2026-11-03): effort low/medium/high/xhigh/max" },
     documentation: { url: "https://platform.claude.com/docs", status: "Anthropic API reference; not yet live-tested with a key" },
   },
   // ───────── Doubao / Volcengine Ark (docs.volcengine.com/docs/82379/1330310) ─────────
@@ -204,7 +241,8 @@ export const CATALOG: CatalogModel[] = [
     providerId: "doubao", modelId: "doubao-seed-2-1-pro-260915", displayName: "Doubao Seed 2.1 Pro", family: "Doubao Seed 2.1", tier: "flagship",
     features: ["tools", "vision", "reasoning", "streaming"], modalities: { input: ["text", "image"], output: ["text"] },
     contextTokens: null, maxOutputTokens: null, pricing: null, license: "proprietary (Volcengine terms)",
-    documentedEmphasis: ["chinese"], kind: "chat",
+    documentedEmphasis: ["chinese"], kind: "chat", maxConfig: true,
+    reasoning: { parameter: "reasoning_effort + thinking.type=enabled", levels: ["low", "medium", "high"], documentedMax: "high", unconfirmed: ["xhigh", "max"], source: "Ark Chat API page (docs/82379/1494384), read as a summary, not verbatim: thinking.type enabled/disabled; reasoning_effort up to max — per-model support unconfirmed" },
     documentation: { url: "https://docs.volcengine.com/docs/82379/1330310", status: `${OFFICIAL}; price page not read; image input assumed from Seed family` },
   },
   {
@@ -219,7 +257,7 @@ export const CATALOG: CatalogModel[] = [
     providerId: "meta", modelId: "muse-spark-1.3", displayName: "Muse Spark 1.3", family: "Muse", tier: "balanced",
     features: ["tools", "streaming"], modalities: { input: ["text"], output: ["text"] },
     contextTokens: 1_048_576, maxOutputTokens: null, pricing: null, license: "proprietary (Meta Model API terms)",
-    documentedEmphasis: ["general"], kind: "chat",
+    documentedEmphasis: ["general"], kind: "chat", maxConfig: true,
     documentation: { url: "https://dev.meta.ai/docs/models.md", status: `${OFFICIAL}; price page not read; modalities not confirmed` },
   },
   {
@@ -228,6 +266,25 @@ export const CATALOG: CatalogModel[] = [
     contextTokens: 1_048_576, maxOutputTokens: 524_288, pricing: null, license: "proprietary (Meta Model API terms)",
     documentedEmphasis: [], kind: "chat",
     documentation: { url: "https://dev.meta.ai/docs/models.md", status: `${OFFICIAL}; price page not read` },
+  },
+  // ───────── xAI Grok (docs.x.ai/docs/models, read 2026-11-28) ─────────
+  {
+    providerId: "xai", modelId: "grok-4.7", displayName: "Grok 4.7", family: "Grok 4", tier: "flagship",
+    features: ["tools", "reasoning", "streaming", "json"], modalities: { input: ["text"], output: ["text"] },
+    contextTokens: 500_000, maxOutputTokens: null,
+    pricing: { inputPerMTok: 2, outputPerMTok: 6, source: "docs.x.ai/docs/models (<200K-token prompts)", asOf: "2026-11-28", note: "$4/$12 at ≥200K-token prompts" },
+    license: "proprietary (xAI API terms)", documentedEmphasis: ["general", "reasoning"], kind: "chat", maxConfig: true,
+    reasoning: { parameter: "reasoning.effort", levels: ["low", "medium", "high", "xhigh"], documentedMax: "xhigh", unconfirmed: [], source: "docs.x.ai reasoning guide: grok-4.7 accepts low/medium/high (default)/xhigh; reasoning cannot be disabled" },
+    documentation: { url: "https://docs.x.ai/docs/models", status: `${OFFICIAL}; image input not confirmed` },
+  },
+  {
+    providerId: "xai", modelId: "grok-4.3", displayName: "Grok 4.3", family: "Grok 4", tier: "balanced",
+    features: ["tools", "reasoning", "streaming", "json"], modalities: { input: ["text"], output: ["text"] },
+    contextTokens: 1_000_000, maxOutputTokens: null,
+    pricing: { inputPerMTok: 1.25, outputPerMTok: 2.5, source: "docs.x.ai/docs/models (<200K-token prompts)", asOf: "2026-11-28", note: "$2.50/$5 at ≥200K-token prompts" },
+    license: "proprietary (xAI API terms)", documentedEmphasis: [], kind: "chat",
+    reasoning: { parameter: "reasoning.effort", levels: ["low", "medium"], documentedMax: "medium", unconfirmed: [], source: "docs.x.ai reasoning guide: grok-4.3 accepts none/low (default)/medium" },
+    documentation: { url: "https://docs.x.ai/docs/models", status: OFFICIAL },
   },
   // ───────── Local open-weight models (SYNTHESIS Local Inference / llama.cpp) ─────────
   {

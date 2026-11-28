@@ -6,15 +6,17 @@ import { z } from "zod";
  * work, not which vendor's model answers.
  */
 export const ModeId = z.enum([
-  "instant",
-  "adaptive",
-  "deep",
+  "max",
   "council",
+  "adaptive",
+  "instant",
   "research",
   "studio",
   "engineer",
   "agent",
+  "live",
   "private",
+  "offline",
   "manual",
 ]);
 export type ModeId = z.infer<typeof ModeId>;
@@ -29,19 +31,29 @@ export interface ModeInfo {
 }
 
 export const MODES: readonly ModeInfo[] = [
-  { id: "instant", name: "Instant", zhName: "即時模式", description: "日常聊天、翻譯、簡單問題。", icon: "bolt" },
-  { id: "adaptive", name: "Adaptive", zhName: "自適應智慧", description: "自動選擇模型、推理資源與工具，作為預設模式。", icon: "sparkle" },
-  { id: "deep", name: "Deep Reasoning", zhName: "深度認知", description: "複雜數學、哲學、科學與邏輯分析。", icon: "brain" },
-  { id: "council", name: "Council", zhName: "多模型議會", description: "獨立分析、交叉驗證、證據仲裁。", icon: "council" },
-  { id: "research", name: "Research", zhName: "深度研究", description: "跨來源查證、學術研究、完整報告。", icon: "search" },
-  { id: "studio", name: "Studio", zhName: "創作工作室", description: "圖像、影片、角色、音訊及藝術設計。", icon: "palette" },
-  { id: "engineer", name: "Engineer", zhName: "工程模式", description: "軟體開發、網站、測試及部署。", icon: "code" },
-  { id: "agent", name: "Agent", zhName: "自主代理", description: "多步驟工作、工具執行與持續任務。", icon: "agent" },
-  { id: "private", name: "Private", zhName: "私密模式", description: "優先本地推論，限制外部資料傳輸。", icon: "shield" },
-  { id: "manual", name: "Manual", zhName: "專家模式", description: "手動控制模型、工具、預算及推理策略。", icon: "sliders" },
+  { id: "max", name: "Ω MAX", zhName: "Ω 最高配置", description: "每個已授權模型以支援的最高推理等級執行；旗艦不可用時不會靜默降級。", icon: "omega" },
+  { id: "council", name: "Ω Council", zhName: "Ω 議會", description: "多個模型獨立分析、交叉驗證，再依證據仲裁。", icon: "council" },
+  { id: "adaptive", name: "Ω Adaptive", zhName: "自適應智慧", description: "依任務自動選擇模型、推理強度與工具。", icon: "sparkle" },
+  { id: "instant", name: "Ω Instant", zhName: "即時模式", description: "日常聊天、翻譯與簡單問題，優先速度。", icon: "bolt" },
+  { id: "research", name: "Ω Research", zhName: "深度研究", description: "Ω Search、跨來源查證與附引用的報告。", icon: "search" },
+  { id: "studio", name: "Ω Studio", zhName: "創作工作室", description: "圖像生成與 Midjourney 合法人工交接。", icon: "palette" },
+  { id: "engineer", name: "Ω Engineer", zhName: "工程模式", description: "程式開發、沙盒執行與測試。", icon: "code" },
+  { id: "agent", name: "Ω Agent", zhName: "自主代理", description: "多步驟工具任務，有副作用的動作需你授權。", icon: "agent" },
+  { id: "live", name: "Ω Live", zhName: "即時語音", description: "語音輸入與朗讀回覆，短回合對話。", icon: "wave" },
+  { id: "private", name: "Ω Private", zhName: "私密模式", description: "只使用本地模型，資料不離開你控制的機器。", icon: "shield" },
+  { id: "offline", name: "Ω Offline", zhName: "離線模式", description: "只用本地模型與本地工具，不連任何外部網路。", icon: "offline" },
+  { id: "manual", name: "Ω Manual", zhName: "專家模式", description: "手動指定模型、策略、工具與推理強度。", icon: "sliders" },
 ] as const;
 
-export const DEFAULT_MODE: ModeId = "adaptive";
+export const DEFAULT_MODE: ModeId = "max";
+
+/**
+ * Reasoning levels as SYNTHESIS names them. Each provider accepts a subset; the
+ * gateway submits the highest level the model is documented (or verified) to accept
+ * and records what was actually sent.
+ */
+export const ReasoningLevel = z.enum(["low", "medium", "high", "xhigh", "max"]);
+export type ReasoningLevel = z.infer<typeof ReasoningLevel>;
 
 /** Collaboration strategies the Cognitive Core can execute. */
 export const StrategyId = z.enum([

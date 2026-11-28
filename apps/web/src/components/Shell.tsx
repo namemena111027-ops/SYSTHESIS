@@ -91,7 +91,7 @@ export function Shell({ path: routePath, children }: { path: string; children: R
       <aside className="sidebar" aria-label="側邊欄">
         <div className="brand">
           <Mark className="mark" />
-          <span>SYNTHESIS</span>
+          <span>SYNTHESIS Ω</span>
           <span className="spacer" />
           <button className="icon-btn sm" aria-label={theme === "dark" ? "切換為淺色" : "切換為深色"} title="切換外觀" onClick={() => setTheme(theme === "dark" ? "light" : theme === "light" ? "auto" : "dark")}>
             {theme === "dark" ? <Icon.moon size={16} /> : theme === "light" ? <Icon.sun size={16} /> : <Icon.sparkle size={16} />}
@@ -180,7 +180,7 @@ export function Shell({ path: routePath, children }: { path: string; children: R
           <button className="icon-btn" aria-label="開啟側邊欄" onClick={() => setDrawer(true)}>
             <Icon.menu size={20} />
           </button>
-          <span className="row grow" style={{ justifyContent: "center", fontWeight: 600, letterSpacing: "0.12em", fontSize: 13 }}>SYNTHESIS</span>
+          <span className="row grow" style={{ justifyContent: "center", fontWeight: 600, letterSpacing: "0.12em", fontSize: 13 }}>SYNTHESIS Ω</span>
           <button className="icon-btn" aria-label="新對話" onClick={() => navigate("/")}>
             <Icon.plus size={20} />
           </button>

@@ -67,6 +67,12 @@ function ModelList() {
                   <dd>{m.modalities.input.join("、")}</dd>
                   <dt>能力</dt>
                   <dd>{m.features.join("、")}</dd>
+                  <dt>推理等級</dt>
+                  <dd title={m.reasoning?.source}>
+                    {m.reasoning
+                      ? `${m.reasoning.levels.join(" / ")}（文件最高 ${m.reasoning.documentedMax}${m.reasoning.unconfirmed.length ? `；Ω MAX 另會嘗試 ${m.reasoning.unconfirmed.join("、")}，以 API 實測結果為準` : ""}）`
+                      : "無文件記載的推理參數"}
+                  </dd>
                   {m.license && (<><dt>授權</dt><dd>{m.license}</dd></>)}
                   <dt>資料狀態</dt>
                   <dd>{m.documentationStatus}</dd>

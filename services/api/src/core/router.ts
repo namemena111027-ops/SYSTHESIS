@@ -12,6 +12,8 @@ export interface RouteRequest {
   profile: TaskProfile;
   policy: DataPolicy;
   usableProviders: Set<string>;
+  /** Why a provider is not usable (resource status detail), for explainable eligibility. */
+  unavailableReasons?: Map<string, string>;
   localModels: string[];
   requiredFeatures: Feature[];
   /** Text tokens (images excluded). */
@@ -36,10 +38,13 @@ export interface Ranked {
   reasons: string[];
 }
 
+// Ω MAX ignores cost and latency entirely: highest authorized capability wins.
 const MODE_WEIGHTS: Record<ModeId, { cap: number; rel: number; cost: number; lat: number }> = {
+  max: { cap: 0.85, rel: 0.15, cost: 0, lat: 0 },
   instant: { cap: 0.4, rel: 0.15, cost: 0.2, lat: 0.25 },
+  live: { cap: 0.35, rel: 0.15, cost: 0.15, lat: 0.35 },
+  offline: { cap: 0.6, rel: 0.2, cost: 0, lat: 0.2 },
   adaptive: { cap: 0.55, rel: 0.15, cost: 0.15, lat: 0.15 },
-  deep: { cap: 0.75, rel: 0.15, cost: 0.05, lat: 0.05 },
   council: { cap: 0.75, rel: 0.15, cost: 0.05, lat: 0.05 },
   research: { cap: 0.6, rel: 0.2, cost: 0.1, lat: 0.1 },
   studio: { cap: 0.6, rel: 0.2, cost: 0.1, lat: 0.1 },
@@ -95,7 +100,7 @@ export class Router {
         reasons.push(why);
       };
       if (!req.policy.allowedProviders.includes(m.providerId)) fail(req.policy.localOnly ? "私密模式：非本地提供者" : "不在允許的提供者清單內");
-      if (!req.usableProviders.has(m.providerId)) fail(m.providerId === "local" ? "本地推論端點無法連線" : "提供者尚未連接或暫時停用（斷路器開啟）");
+      if (!req.usableProviders.has(m.providerId)) fail(req.unavailableReasons?.get(m.providerId) ?? (m.providerId === "local" ? "本地推論端點無法連線" : "提供者尚未連接或暫時停用（斷路器開啟）"));
       if (m.providerId === "local" && req.usableProviders.has("local") && !req.localModels.includes(m.modelId)) fail("本地端點未提供此模型");
       for (const f of req.requiredFeatures) if (!m.features.includes(f)) fail(`不支援所需能力：${f}`);
       const need = req.estimatedInputTokens + (req.imageCount ?? 0) * (m.features.includes("vision") ? 800 : 20);
@@ -129,7 +134,13 @@ export class Router {
       }
       out.push({ model: m, eligible, score, capability, reliability, estimatedUsd: est.usd, priceAssumed: est.assumed, expectedLatencyMs: latency, reasons });
     }
-    return out.sort((a, b) => Number(b.eligible) - Number(a.eligible) || b.score - a.score);
+    // Ω MAX tie-break (not a score): among equal scores, the vendor's designated highest configuration first.
+    return out.sort(
+      (a, b) =>
+        Number(b.eligible) - Number(a.eligible) ||
+        b.score - a.score ||
+        (req.mode === "max" ? Number(!!b.model.maxConfig) - Number(!!a.model.maxConfig) : 0),
+    );
   }
 
   /** Pick up to n eligible models maximising provider diversity (independent error sources). */

@@ -6,10 +6,10 @@ import { toProviderError } from "./errors.js";
 type InputItem = OpenAI.Responses.ResponseInputItem;
 
 /** Unified → Responses API input items. Replay (encrypted reasoning items) is only reused for the same model. */
-export function toResponsesInput(messages: RunMessage[], model: string): InputItem[] {
+export function toResponsesInput(messages: RunMessage[], model: string, providerId = "openai"): InputItem[] {
   const out: InputItem[] = [];
   for (const m of messages) {
-    if (m.role === "assistant" && m.replay?.providerId === "openai" && m.replay.modelId === model && Array.isArray(m.replay.data)) {
+    if (m.role === "assistant" && m.replay?.providerId === providerId && m.replay.modelId === model && Array.isArray(m.replay.data)) {
       out.push(...(m.replay.data as InputItem[]));
       continue;
     }
@@ -36,11 +36,20 @@ export function toResponsesInput(messages: RunMessage[], model: string): InputIt
   return out;
 }
 
-/** OpenAI via the official Responses API. */
+export interface ResponsesOptions {
+  providerId?: string;
+  /** OpenAI: request encrypted reasoning items for same-model replay in tool loops. */
+  includeEncryptedReasoning?: boolean;
+}
+
+/** OpenAI (and Responses-compatible vendors such as xAI) via the official Responses API. */
 export class OpenAIResponsesAdapter implements ProviderClient {
-  readonly providerId = "openai";
+  readonly providerId: string;
   private client: OpenAI;
-  constructor(apiKey: string, baseURL?: string) {
+  private includeEncrypted: boolean;
+  constructor(apiKey: string, baseURL?: string, opts: ResponsesOptions = {}) {
+    this.providerId = opts.providerId ?? "openai";
+    this.includeEncrypted = opts.includeEncryptedReasoning ?? this.providerId === "openai";
     this.client = new OpenAI({ apiKey, baseURL, maxRetries: 0, timeout: 600_000 });
   }
 
@@ -54,12 +63,12 @@ export class OpenAIResponsesAdapter implements ProviderClient {
       const params = {
         model: req.model,
         instructions: req.system,
-        input: toResponsesInput(req.messages, req.model),
+        input: toResponsesInput(req.messages, req.model, this.providerId),
         stream: true as const,
         store: false,
         max_output_tokens: req.maxTokens ?? 8192,
         ...(req.effort ? { reasoning: { effort: req.effort } } : {}),
-        include: ["reasoning.encrypted_content"],
+        ...(this.includeEncrypted ? { include: ["reasoning.encrypted_content"] } : {}),
         tools: req.tools?.map((t) => ({ type: "function" as const, name: t.name, description: t.description, parameters: t.parameters, strict: false })),
       };
       const stream = await this.client.responses.create(params as unknown as OpenAI.Responses.ResponseCreateParamsStreaming, { signal: req.signal });

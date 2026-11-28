@@ -17,7 +17,10 @@ export interface RunMessage extends UnifiedMessage {
   replay?: { providerId: string; modelId: string; data: unknown };
 }
 
-export type Effort = "low" | "medium" | "high";
+/** Concrete reasoning level submitted to a provider (already resolved per model). */
+export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+export const EFFORT_ORDER: readonly Effort[] = ["low", "medium", "high", "xhigh", "max"];
+export const effortRank = (e: Effort) => EFFORT_ORDER.indexOf(e);
 
 export interface GenerateRequest {
   model: string;
@@ -49,6 +52,8 @@ export type GenerateChunk =
       refusal?: { category: string | null; explanation: string | null };
       /** Provider-native assistant content to replay on the next same-provider call. */
       replay?: unknown;
+      /** Set by the gateway: who paid for this call (local | sponsored | user_key). */
+      billing?: string;
     };
 
 export interface ImageRequest {
@@ -116,9 +121,14 @@ export class ProviderError extends Error {
   get retryable(): boolean {
     return this.kind === "rate_limit" || this.kind === "server" || this.kind === "network" || this.kind === "timeout";
   }
-  /** Whether trying a *different* model/provider might succeed. */
+  /**
+   * Whether trying a *different* model/provider might succeed.
+   * A refusal is never fallbackable: re-sending a declined request to another vendor
+   * would turn routing into a way around safety policies (Ω brief §35). The vendor's
+   * own server-side fallback (e.g. Anthropic `fallbacks`) is the only permitted path.
+   */
   get fallbackable(): boolean {
-    return this.kind !== "aborted" && this.kind !== "bad_request";
+    return this.kind !== "aborted" && this.kind !== "bad_request" && this.kind !== "refusal";
   }
 }
 

@@ -61,8 +61,11 @@ export function Progress({ run }: { run: LiveRun }) {
   );
 }
 
+const DECISION_LABEL: Record<string, string> = { approved: "已允許", denied: "已拒絕", expired: "已逾時", retry: "已選擇重試" };
+
 export function ApprovalCard({ a }: { a: LiveRun["approvals"][number] }) {
   const [busy, setBusy] = useState(false);
+  if (a.kind === "downgrade") return <DowngradeCard a={a} />;
   const decide = async (decision: "approved" | "denied") => {
     setBusy(true);
     try {
@@ -79,7 +82,7 @@ export function ApprovalCard({ a }: { a: LiveRun["approvals"][number] }) {
       </div>
       <pre className="mono tiny" style={{ margin: 0, whiteSpace: "pre-wrap", color: "var(--text-2)" }}>{JSON.stringify(a.details, null, 2).slice(0, 800)}</pre>
       {a.decision ? (
-        <span className={`chip ${a.decision === "approved" ? "ok" : "danger"}`}>{a.decision === "approved" ? "已允許" : a.decision === "denied" ? "已拒絕" : "已逾時"}</span>
+        <span className={`chip ${a.decision === "approved" ? "ok" : "danger"}`}>{DECISION_LABEL[a.decision] ?? a.decision}</span>
       ) : (
         <div className="row">
           <button className="btn primary sm" disabled={busy} onClick={() => decide("approved")}>允許</button>
@@ -87,6 +90,74 @@ export function ApprovalCard({ a }: { a: LiveRun["approvals"][number] }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Ω MAX "no silent downgrade" dialog: reason, what changes, and the user's choice. */
+function DowngradeCard({ a }: { a: LiveRun["approvals"][number] }) {
+  const [busy, setBusy] = useState(false);
+  const d = a.details as { from?: string; to?: string | null; reason?: string; affected?: string[]; options?: string[] };
+  const options = (d.options ?? ["approved:改用替代模型", "denied:停止"]).map((o) => o.split(":") as [string, string]);
+  const decide = async (decision: string) => {
+    setBusy(true);
+    try {
+      await api(`/api/approvals/${a.id}`, { body: { decision } });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="approval" role="alertdialog" aria-label="模型無法使用，需要你的選擇">
+      <div className="row">
+        <Icon.alert size={18} />
+        <strong>{a.summary}</strong>
+      </div>
+      <dl className="kv small" style={{ margin: 0 }}>
+        {d.from && (<><dt>原模型</dt><dd className="mono tiny">{d.from}</dd></>)}
+        {d.to && (<><dt>替代模型</dt><dd className="mono tiny">{d.to}</dd></>)}
+        {d.reason && (<><dt>原因</dt><dd className="tiny">{d.reason}</dd></>)}
+        {!!d.affected?.length && (<><dt>影響</dt><dd className="tiny">{d.affected.join("；")}</dd></>)}
+      </dl>
+      {a.decision ? (
+        <span className={`chip ${a.decision === "approved" || a.decision === "retry" ? "ok" : "danger"}`}>{DECISION_LABEL[a.decision] ?? a.decision}</span>
+      ) : (
+        <div className="row wrap">
+          {options.map(([value, label], i) => (
+            <button key={value} className={`btn sm ${i === 0 ? "primary" : ""}`} disabled={busy} onClick={() => decide(value)}>{label}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const BASIS_LABEL: Record<string, string> = { documented: "官方文件記載", verified: "API 已實測接受", unconfirmed: "嘗試中（未經文件確認）", not_supported: "模型無此參數" };
+const BILLING_LABEL: Record<string, string> = { local: "本地（免費）", sponsored: "平台贊助（你免費）", user_key: "你的金鑰（你同意付費）" };
+
+/** "最高配置證明": requested vs actually submitted reasoning level, served model and who paid. */
+function MaxConfigProof({ run }: { run: RunRecord }) {
+  const rows = run.steps.filter((s) => s.reasoning || s.billingSource || s.servedModel);
+  if (!rows.length) return null;
+  return (
+    <section>
+      <h4>最高配置證明</h4>
+      <div className="table-wrap">
+        <table className="data">
+          <thead><tr><th>步驟</th><th>模型（實際回報）</th><th>推理：要求 → 送出</th><th>依據</th><th>付費來源</th></tr></thead>
+          <tbody>
+            {rows.map((s) => (
+              <tr key={s.id}>
+                <td>{s.label}</td>
+                <td className="mono tiny">{s.modelId}{s.servedModel && s.servedModel !== s.modelId ? ` → ${s.servedModel}` : ""}</td>
+                <td className="mono tiny">{s.reasoning ? `${s.reasoning.requested} → ${s.reasoning.submitted ?? "（無參數）"}` : "—"}{s.reasoning?.parameter && <div className="tiny muted">{s.reasoning.parameter}</div>}</td>
+                <td className="tiny" style={{ whiteSpace: "normal", maxWidth: 240 }}>{s.reasoning ? BASIS_LABEL[s.reasoning.basis] ?? s.reasoning.basis : "—"}{s.reasoning?.note && <div className="tiny muted">{s.reasoning.note}</div>}</td>
+                <td className="tiny">{s.billingSource ? BILLING_LABEL[s.billingSource] ?? s.billingSource : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
@@ -161,6 +232,7 @@ export function RunDetails({ run, live }: { run: RunRecord; live?: boolean }) {
             </table>
           </div>
         </section>
+        <MaxConfigProof run={run} />
         {members.some((m) => m.output) && (
           <section>
             <h4>{plan.strategy === "parallel_ensemble" ? "議會成員的獨立分析" : "草稿與批判"}</h4>

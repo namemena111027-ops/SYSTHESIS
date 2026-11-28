@@ -65,8 +65,19 @@ export function makePlan(input: PlanInput): PlanOutput {
     } else reasons.push("請求包含圖片，但沒有可用的視覺模型；圖片將以文字標註代替，回答可能無法涵蓋圖片內容。");
   }
   const top = pool[0]!;
-  let effort: Effort = mode === "instant" ? "low" : mode === "deep" || mode === "council" || mode === "engineer" ? "high" : profile.complexity >= 0.6 ? "high" : "medium";
+  // Requested reasoning level; each call resolves it to what that model accepts (MAX_SUPPORTED) and records the proof.
+  let effort: Effort =
+    mode === "max" || mode === "council"
+      ? "max"
+      : mode === "instant" || mode === "live"
+        ? "low"
+        : mode === "engineer" || mode === "research" || mode === "agent"
+          ? "high"
+          : profile.complexity >= 0.6
+            ? "high"
+            : "medium";
   if (input.manual?.effort) effort = input.manual.effort;
+  if (mode === "max") reasons.push("Ω MAX：每次呼叫要求 max 推理等級，實際送出該模型文件記載／已驗證接受的最高等級，並逐次記錄（見「最高配置證明」）。");
 
   // ── strategy selection ──
   let strategy: StrategyId;
@@ -101,12 +112,23 @@ export function makePlan(input: PlanInput): PlanOutput {
       strategy = "critic_revision";
       reasons.push("議會模式至少需要兩個可用模型；目前只有一個，改為自我批判與修正。");
     }
-  } else if (mode === "deep" || (mode === "adaptive" && profile.complexity >= 0.55 && ["math", "coding", "analysis", "research"].includes(profile.primaryType))) {
+  } else if (mode === "max" && profile.complexity < 0.3 && profile.primaryType === "chat") {
+    strategy = "single";
+    reasons.push("Ω MAX：簡單對話，由最高配置的單一模型以最高推理等級直接回答（不需要批判修正）。");
+  } else if (mode === "max" || (mode === "adaptive" && profile.complexity >= 0.55 && ["math", "coding", "analysis", "research"].includes(profile.primaryType))) {
     strategy = "critic_revision";
-    reasons.push(mode === "deep" ? "深度認知：草稿 → 獨立批判 → 修正。" : `任務較複雜（${profile.complexity}）：自動啟用草稿 → 獨立批判 → 修正。`);
+    reasons.push(mode === "max" ? "Ω MAX：最高配置模型起草 → 另一家旗艦模型獨立批判 → 修正定稿。" : `任務較複雜（${profile.complexity}）：自動啟用草稿 → 獨立批判 → 修正。`);
   } else {
     strategy = "single";
-    reasons.push(mode === "instant" ? "即時模式：單一模型、低推理預算。" : `任務單純（複雜度 ${profile.complexity}）：由最適合的單一模型回答。`);
+    reasons.push(
+      mode === "instant"
+        ? "即時模式：單一模型、低推理預算。"
+        : mode === "live"
+          ? "Ω Live：單一低延遲模型，短回覆以便朗讀。"
+          : mode === "offline"
+            ? "Ω Offline：只用本地模型，不連任何外部網路。"
+            : `任務單純（複雜度 ${profile.complexity}）：由最適合的單一模型回答。`,
+    );
   }
 
   // ── steps ──
@@ -150,7 +172,7 @@ export function makePlan(input: PlanInput): PlanOutput {
   for (const s of steps) {
     if (!s.providerId || !s.modelId || s.role === "image") continue;
     const extraIn = s.role === "arbiter" ? 1500 * 3 : s.role === "critic" || s.role === "reviser" ? 2000 : 0;
-    estimatedUsd += estimateCost(s.providerId, s.modelId, input.estimatedInputTokens + extraIn, OUT_TOKENS[s.role] * (effort === "high" ? 1.5 : 1)).usd;
+    estimatedUsd += estimateCost(s.providerId, s.modelId, input.estimatedInputTokens + extraIn, OUT_TOKENS[s.role] * (effort === "max" ? 3 : effort === "xhigh" ? 2 : effort === "high" ? 1.5 : 1)).usd;
   }
 
   const plan: RunPlan = {

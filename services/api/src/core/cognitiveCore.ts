@@ -18,7 +18,8 @@ import type { SettingsStore } from "../store/settings.js";
 import { getTool, MODE_TOOLS, TOOLS, type ToolContext } from "../tools/registry.js";
 import { analyzeVideo, reportMarkdown, type VideoReport } from "../media/video.js";
 import type { ArtifactStore } from "./artifacts.js";
-import { callWithFallback, type CallEnv } from "./call.js";
+import type { ReasoningLedger } from "../gateway/reasoning.js";
+import { callWithFallback, describeDifference, DowngradeDeclinedError, RefusalError, type CallEnv } from "./call.js";
 import { profileTask, type AttachmentSignal } from "./intent.js";
 import { resolveLocale } from "./localization.js";
 import { buildSystemPrompt } from "./persona.js";
@@ -41,6 +42,7 @@ export interface CoreDeps {
   files: FileService;
   artifacts: ArtifactStore;
   approvals: ApprovalBroker;
+  reasoning: ReasoningLedger;
 }
 
 const INLINE_DOC_TOKENS = 6000;
@@ -106,6 +108,16 @@ export class CognitiveCore {
       if (isAbortError(e) || controller.signal.aborted) {
         status = "cancelled";
         run.emit({ type: "request.cancelled", reason: "使用者取消", usageSoFar: run.record.usage });
+      } else if (e instanceof RefusalError) {
+        status = "error";
+        run.emit({
+          type: "error",
+          code: "refused",
+          message: `${e.message}。${e.explanation ? `${e.explanation}。` : ""}依 SYNTHESIS 安全政策，被模型拒絕的請求不會轉送給其他供應商重試。若你認為這是誤判，可以補充用途或改寫問題後再試。`,
+        });
+      } else if (e instanceof DowngradeDeclinedError) {
+        status = "error";
+        run.emit({ type: "error", code: "downgrade_declined", message: e.message });
       } else {
         status = "error";
         const pe = e as Error & { details?: string[] };
@@ -230,7 +242,9 @@ export class CognitiveCore {
     messages.push({ role: "user", content: current.length ? current : [{ type: "text", text: "(empty message)" }] });
 
     // ── 4–6. classify, route, plan ──
-    const usable = await d.gateway.usableProviders(userId);
+    const access = await d.gateway.accessAll(userId, settings.billing);
+    const usable = new Set([...access].filter(([, a]) => a.billing).map(([id]) => id));
+    const unavailableReasons = new Map([...access].filter(([, a]) => !a.billing).map(([id, a]) => [id, a.detail]));
     const localModels = usable.has("local") ? await d.gateway.localModels(userId) : [];
     const textOnly = messages.map((m) => ({ ...m, content: m.content.map((p) => (p.type === "image" ? { type: "text" as const, text: "[image]" } : p)) }));
     const imageCount = messages.reduce((n, m) => n + m.content.filter((p) => p.type === "image").length, 0);
@@ -240,14 +254,58 @@ export class CognitiveCore {
       profile,
       policy,
       usableProviders: usable,
+      unavailableReasons,
       localModels,
       requiredFeatures: [],
       estimatedInputTokens: estIn,
       imageCount,
-      expectedOutputTokens: mode === "instant" ? 500 : 1500,
+      expectedOutputTokens: mode === "instant" || mode === "live" ? 400 : mode === "max" ? 4000 : 1500,
       perCallBudgetUsd: settings.budget.perRequestUsd,
       pin: mode === "manual" ? { providerId: x.body.manual?.providerId, modelId: x.body.manual?.modelId } : undefined,
     });
+    // Ω MAX, no silent downgrade at planning time: if the best authorized model is only
+    // *temporarily* unavailable (circuit open, sponsored capacity exhausted), ask before
+    // planning around it instead of quietly picking the next one.
+    if (mode === "max") {
+      const transient = [...access].filter(([, a]) => a.status === "temporarily_unavailable" || a.status === "capacity_limited").map(([id]) => id);
+      if (transient.length) {
+        const ideal = await d.router.rank(userId, {
+          mode,
+          profile,
+          policy,
+          usableProviders: new Set([...usable, ...transient]),
+          unavailableReasons,
+          localModels,
+          requiredFeatures: [],
+          estimatedInputTokens: estIn,
+          imageCount,
+          expectedOutputTokens: 4000,
+          perCallBudgetUsd: settings.budget.perRequestUsd,
+        });
+        const idealTop = ideal.find((r) => r.eligible);
+        const actualTop = ranked.find((r) => r.eligible);
+        if (idealTop && transient.includes(idealTop.model.providerId) && idealTop.model !== actualTop?.model) {
+          const why = access.get(idealTop.model.providerId)!.detail;
+          const { decision } = await d.approvals.request(
+            run,
+            "downgrade",
+            actualTop
+              ? `最高配置 ${idealTop.model.displayName} 暫時無法使用（${why}）。Ω MAX 不會自動換模型：要改用 ${actualTop.model.displayName} 嗎？`
+              : `最高配置 ${idealTop.model.displayName} 暫時無法使用（${why}），也沒有其他可用模型。`,
+            {
+              from: `${idealTop.model.displayName}（${idealTop.model.providerId}/${idealTop.model.modelId}）`,
+              to: actualTop ? `${actualTop.model.displayName}（${actualTop.model.providerId}/${actualTop.model.modelId}）` : null,
+              reason: why,
+              affected: actualTop ? describeDifference(idealTop.model, actualTop.model) : [],
+              options: actualTop ? ["approved:改用替代模型", "denied:停止（稍後再試）"] : ["denied:停止"],
+            },
+            10 * 60_000,
+          );
+          if (decision !== "approved" || !actualTop) throw new DowngradeDeclinedError(`最高配置 ${idealTop.model.displayName} 暫時無法使用（${why}）；未改用其他模型，Ω MAX 已停止。`);
+          ranked.find((r) => r.eligible)!.reasons.unshift(`你已同意：${idealTop.model.displayName} 暫時無法使用，改用此模型`);
+        }
+      }
+    }
     const imageModels = (await d.gateway.registry.allModels()).filter((m) => m.kind === "image" && usable.has(m.providerId) && policy.allowedProviders.includes(m.providerId));
     const toolNames =
       mode === "manual" && x.body.manual?.tools
@@ -304,6 +362,8 @@ export class CognitiveCore {
       locale,
       convertToTraditional: settings.localization.convertToTraditional,
       precise: ["math", "coding", "factual", "data_analysis"].includes(profile.primaryType),
+      reasoning: d.reasoning,
+      noSilentDowngrade: mode === "max" ? { approvals: d.approvals } : undefined,
     };
     const systemFor = (role: StepRole, model: RegistryModel, toolsAvail?: string[]) => {
       const external = !getProvider(model.providerId)?.local;

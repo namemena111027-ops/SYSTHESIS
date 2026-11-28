@@ -26,6 +26,8 @@
   --accent: #0f766e;
   --accent-hover: #0d6961;
   --accent-ink: #ffffff;
+  --mark-bg: #111315;
+  --mark-ink: #ffffff;
   --accent-soft: rgba(15, 118, 110, 0.1);
   --focus: rgba(15, 118, 110, 0.45);
   --ok: #1a7f37;
@@ -85,6 +87,8 @@
     --accent: #2dd4bf;
     --accent-hover: #5eead4;
     --accent-ink: #042f2e;
+    --mark-bg: #f2f4f5;
+    --mark-ink: #111315;
     --accent-soft: rgba(45, 212, 191, 0.13);
     --focus: rgba(45, 212, 191, 0.5);
     --ok: #53c556;
@@ -128,6 +132,8 @@
   --accent: #2dd4bf;
   --accent-hover: #5eead4;
   --accent-ink: #042f2e;
+  --mark-bg: #f2f4f5;
+  --mark-ink: #111315;
   --accent-soft: rgba(45, 212, 191, 0.13);
   --focus: rgba(45, 212, 191, 0.5);
   --ok: #53c556;

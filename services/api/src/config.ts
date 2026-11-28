@@ -33,6 +33,15 @@ export interface Config {
   evalDatasetsDir: string;
   /** Let users point the "local" provider at arbitrary (incl. private-network) URLs. Off in production (SSRF). */
   allowCustomLocalEndpoints: boolean;
+  /**
+   * Platform-sponsored compute (Zero User Charge). Operator-provided keys, paid by the
+   * operator, governed by a daily platform budget and a per-user fair share. Never
+   * exposed to the browser; empty unless the operator configures SPONSORED_* variables.
+   */
+  sponsored: { keys: Record<string, string>; dailyUsd: number; perUserDailyUsd: number; concurrency: number };
+  /** Concurrent generations the shared local inference server is given (fair-queued across users). */
+  localConcurrency: number;
+  search: { userAgent: string; maxPagesPerJob: number };
 }
 
 function loadMasterKey(env: Config["env"], dataDir: string): { key: Buffer; source: Config["masterKeySource"] } {
@@ -50,6 +59,23 @@ function loadMasterKey(env: Config["env"], dataDir: string): { key: Buffer; sour
     writeFileSync(file, randomBytes(32).toString("hex"), { mode: 0o600 });
   }
   return { key: Buffer.from(readFileSync(file, "utf8").trim(), "hex"), source: "generated-file" };
+}
+
+const SPONSORABLE = ["openai", "anthropic", "gemini", "deepseek", "doubao", "xai", "meta"];
+
+function sponsoredFromEnv(): Config["sponsored"] {
+  const keys: Record<string, string> = {};
+  for (const p of SPONSORABLE) {
+    const v = process.env[`SPONSORED_${p.toUpperCase()}_API_KEY`];
+    if (v) keys[p] = v;
+  }
+  const dailyUsd = Number(process.env.SPONSORED_DAILY_USD ?? 0);
+  return {
+    keys,
+    dailyUsd,
+    perUserDailyUsd: Number(process.env.SPONSORED_PER_USER_DAILY_USD ?? dailyUsd / 20),
+    concurrency: Math.max(1, Number(process.env.SPONSORED_CONCURRENCY ?? 4)),
+  };
 }
 
 export function loadConfig(overrides: Partial<Config> = {}): Config {
@@ -88,6 +114,13 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     },
     publicOrigin: process.env.PUBLIC_ORIGIN ?? null,
     evalDatasetsDir: process.env.EVAL_DATASETS_DIR ?? path.join(REPO_ROOT, "evaluations", "datasets"),
+    sponsored: sponsoredFromEnv(),
+    localConcurrency: Math.max(1, Number(process.env.LOCAL_CONCURRENCY ?? 2)),
+    search: {
+      // Identifies the crawler honestly so site owners can target it in robots.txt.
+      userAgent: process.env.SEARCH_USER_AGENT ?? "SynthesisOmegaBot/0.1 (+self-hosted research crawler; respects robots.txt)",
+      maxPagesPerJob: Number(process.env.SEARCH_MAX_PAGES_PER_JOB ?? 200),
+    },
     allowCustomLocalEndpoints: bool(process.env.ALLOW_CUSTOM_LOCAL_ENDPOINTS, env !== "production"),
     ...overrides,
   };

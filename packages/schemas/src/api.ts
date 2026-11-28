@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { ModeId, PrivacyMode } from "./modes.js";
+import { ModeId, PrivacyMode, ReasoningLevel } from "./modes.js";
 import type { ContentPart } from "./messages.js";
 import type { RunRecord } from "./events.js";
 
 /* ───────────────────────── Settings ───────────────────────── */
 
 export const UserSettings = z.object({
-  defaultMode: ModeId.default("adaptive"),
+  defaultMode: ModeId.default("max"),
   /** Response language preference. "auto" follows the user's writing. */
   language: z.enum(["auto", "zh-TW", "zh-HK", "zh-CN", "en", "ja"]).default("auto"),
   privacyMode: PrivacyMode.default("standard"),
@@ -17,6 +17,19 @@ export const UserSettings = z.object({
   memoryAutoSave: z.enum(["off", "explicit", "suggest"]).default("explicit"),
   /** Whether non-sensitive memories may be included in prompts sent to cloud providers. */
   memoryToExternal: z.boolean().default(true),
+  /**
+   * Zero User Charge (default ON): SYNTHESIS never sends a request that the provider
+   * would bill to the user unless the user has consented for that provider. Local and
+   * platform-sponsored resources are always free to the user.
+   */
+  billing: z
+    .object({
+      zeroUserCharge: z.boolean().default(true),
+      /** providerId → user consented to paid use of THEIR OWN key with that provider. */
+      paidConsent: z.record(z.string(), z.boolean()).default({}),
+    })
+    .default({ zeroUserCharge: true, paidConsent: {} }),
+  /** User-set spending limits for consented paid use (not platform quotas). */
   budget: z
     .object({
       perRequestUsd: z.number().min(0).max(100).default(0.5),
@@ -69,7 +82,30 @@ export interface ProviderStatus {
   circuit: "closed" | "open" | "half_open";
   notes: string[];
   docsUrl: string;
+  /** Ω resource status shown in the Observatory. */
+  resource: ResourceStatus;
+  /** Who pays when this provider is used right now. */
+  billingSource: BillingSource | null;
+  /** Human explanation of the resource status. */
+  resourceDetail: string;
 }
+
+/** Ω resource statuses (brief §8). */
+export type ResourceStatus =
+  | "ready"
+  | "connected"
+  | "local"
+  | "sponsored"
+  | "queued"
+  | "capacity_limited"
+  | "credentials_required"
+  | "authorization_required"
+  | "temporarily_unavailable"
+  | "unsupported"
+  | "offline";
+
+/** local: your hardware · sponsored: platform pays · user_key: billed to you by the vendor (needs consent) */
+export type BillingSource = "local" | "sponsored" | "user_key";
 
 export type CapabilityProvenance = "documented_prior" | "evaluated" | "blended";
 
@@ -101,6 +137,8 @@ export interface ModelInfo {
   available: boolean;
   unavailableReason: string | null;
   scores: CapabilityScore[];
+  /** Reasoning control as documented by the vendor. null = no reasoning parameter. */
+  reasoning: { levels: string[]; documentedMax: string; unconfirmed: string[]; source: string } | null;
 }
 
 /* ───────────────────────── Conversations ───────────────────────── */
@@ -149,7 +187,7 @@ export const SendMessageBody = z.object({
       modelId: z.string().optional(),
       strategy: z.enum(["single", "critic_revision", "parallel_ensemble", "tool_loop"]).optional(),
       tools: z.array(z.string()).optional(),
-      effort: z.enum(["low", "medium", "high"]).optional(),
+      effort: ReasoningLevel.optional(),
     })
     .optional(),
 });

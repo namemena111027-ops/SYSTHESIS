@@ -161,20 +161,23 @@ export class Run {
 
 /* ───────────────────────── Approvals ───────────────────────── */
 
+export type ApprovalDecision = "approved" | "denied" | "expired" | "retry";
+
 export class ApprovalBroker {
-  private waiters = new Map<string, { userId: string; resolve: (d: "approved" | "denied" | "expired") => void }>();
+  private waiters = new Map<string, { userId: string; kind: string; resolve: (d: ApprovalDecision) => void }>();
   constructor(private db: Db) {}
 
-  async request(run: Run, kind: string, summary: string, details: Record<string, unknown>, timeoutMs = 120_000): Promise<{ id: string; decision: "approved" | "denied" | "expired" }> {
+  async request(run: Run, kind: string, summary: string, details: Record<string, unknown>, timeoutMs = 120_000): Promise<{ id: string; decision: ApprovalDecision }> {
     const id = newId("apr");
     await this.db.query(`INSERT INTO approval_requests (id, user_id, request_id, kind, summary, details) VALUES ($1,$2,$3,$4,$5,$6)`, [id, run.userId, run.requestId, kind, summary, JSON.stringify(details)]);
     run.emit({ type: "approval.required", approvalId: id, kind, summary, details });
-    const decision = await new Promise<"approved" | "denied" | "expired">((resolve) => {
+    const decision = await new Promise<ApprovalDecision>((resolve) => {
       const timer = setTimeout(() => resolve("expired"), timeoutMs);
       const onAbort = () => resolve("denied");
       run.signal.addEventListener("abort", onAbort, { once: true });
       this.waiters.set(id, {
         userId: run.userId,
+        kind,
         resolve: (d) => {
           clearTimeout(timer);
           run.signal.removeEventListener("abort", onAbort);
@@ -189,9 +192,10 @@ export class ApprovalBroker {
   }
 
   /** Resolve from the HTTP endpoint. Only the owning user can resolve. */
-  resolve(userId: string, id: string, decision: "approved" | "denied"): boolean {
+  resolve(userId: string, id: string, decision: "approved" | "denied" | "retry"): boolean {
     const w = this.waiters.get(id);
     if (!w || w.userId !== userId) return false;
+    if (decision === "retry" && w.kind !== "downgrade") return false;
     w.resolve(decision);
     return true;
   }
@@ -242,7 +246,8 @@ export async function executeGraph(run: Run, nodes: GraphNode[], completed = new
           const aborted = run.signal.aborted;
           run.emit({ type: "task.completed", taskId: n.step.id, status: aborted ? "cancelled" : "failed", detail: (e as Error).message });
           await run.persistStep(n.step, aborted ? "cancelled" : "failed", { error: (e as Error).message.slice(0, 1000) });
-          if (!n.optional || aborted) throw e;
+          // A refusal stops the whole graph: other models must not answer what one declined (Ω §35).
+          if (!n.optional || aborted || (e as { kind?: string }).kind === "refusal") throw e;
         }
       }),
     );

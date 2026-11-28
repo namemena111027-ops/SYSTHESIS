@@ -61,6 +61,9 @@ export const Icon = {
   code: (p: P) => (<svg {...base(p)}><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" /></svg>),
   agent: (p: P) => (<svg {...base(p)}><rect x="3.5" y="3.5" width="7" height="7" rx="2" /><rect x="13.5" y="13.5" width="7" height="7" rx="3.5" /><path d="M10.5 7h4a3 3 0 0 1 3 3v3.5" /></svg>),
   shield: (p: P) => (<svg {...base(p)}><path d="M12 3l7 3v6c0 4.4-3 7.7-7 9-4-1.3-7-4.6-7-9V6l7-3z" /><path d="M9 12l2 2 4-4" /></svg>),
+  omega: (p: P) => (<svg {...base(p)}><path d="M5 19h4.2v-1.6A6.6 6.6 0 0 1 5.4 11a6.6 6.6 0 0 1 13.2 0 6.6 6.6 0 0 1-3.8 6.4V19H19" /></svg>),
+  wave: (p: P) => (<svg {...base(p)}><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" /></svg>),
+  offline: (p: P) => (<svg {...base(p)}><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 12.6a10 10 0 0 1 4.2-2.4M12 9.5c2.5 0 4.9 1 6.9 2.9M2 8.8a15 15 0 0 1 4-2.6M10.5 5.6A15 15 0 0 1 22 8.8" /><circle cx="12" cy="20" r="0.9" fill="currentColor" /></svg>),
   sliders: (p: P) => (<svg {...base(p)}><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>),
 };
 
@@ -69,20 +72,13 @@ export function ModeIcon({ name, size }: { name: string; size?: number }) {
   return <C size={size} />;
 }
 
-/** SYNTHESIS mark: three sources converging into one. */
+/** SYNTHESIS Ω mark: an Ω drawn from converging strokes on an ink squircle. */
 export function Mark({ className, size = 28 }: { className?: string; size?: number }) {
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="16" fill="var(--accent)" />
-      <g fill="none" stroke="var(--accent-ink)" strokeWidth="3.2" strokeLinecap="round">
-        <path d="M20 22l12 10M44 22L32 32M32 32v13" />
-      </g>
-      <g fill="var(--accent-ink)">
-        <circle cx="20" cy="22" r="4.6" />
-        <circle cx="44" cy="22" r="4.6" />
-        <circle cx="32" cy="45" r="4.6" />
-        <circle cx="32" cy="32" r="6.4" />
-      </g>
+      <rect width="64" height="64" rx="16" fill="var(--mark-bg)" />
+      <path d="M17 46h9.5v-3.6C20.6 39.6 17 34 17 28a15 15 0 0 1 30 0c0 6-3.6 11.6-9.5 14.4V46H47" fill="none" stroke="var(--mark-ink)" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="32" cy="28" r="3.4" fill="var(--accent)" />
     </svg>
   );
 }

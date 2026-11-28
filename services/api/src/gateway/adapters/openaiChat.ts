@@ -26,8 +26,12 @@ function userContent(parts: ContentPart[]): OpenAI.Chat.Completions.ChatCompleti
   return out;
 }
 
-/** Unified → Chat Completions messages. */
-export function toChatMessages(system: string | undefined, messages: RunMessage[]): ChatMessage[] {
+/**
+ * Unified → Chat Completions messages. For the same provider+model, assistant turns
+ * carry back `reasoning_content` (DeepSeek thinking mode requires it in tool loops;
+ * Ark Seed models document the same field).
+ */
+export function toChatMessages(system: string | undefined, messages: RunMessage[], replayFor?: { providerId: string; model: string }): ChatMessage[] {
   const out: ChatMessage[] = [];
   if (system) out.push({ role: "system", content: system });
   for (const m of messages) {
@@ -38,9 +42,14 @@ export function toChatMessages(system: string | undefined, messages: RunMessage[
     } else if (m.role === "assistant") {
       const text = m.content.filter((p) => p.type === "text").map((p) => (p as { text: string }).text).join("");
       const calls = m.content.filter((p) => p.type === "tool_call");
+      const rc =
+        replayFor && m.replay?.providerId === replayFor.providerId && m.replay.modelId === replayFor.model
+          ? (m.replay.data as { reasoning_content?: string } | undefined)?.reasoning_content
+          : undefined;
       out.push({
         role: "assistant",
         content: text || (calls.length ? null : ""),
+        ...(rc ? { reasoning_content: rc } : {}),
         ...(calls.length
           ? {
               tool_calls: calls.map((c) => {
@@ -77,10 +86,11 @@ export class OpenAIChatAdapter implements ProviderClient {
     let usage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 };
     let finish: string | null = null;
     let servedModel: string | undefined;
+    let reasoning = "";
     try {
       const params: Record<string, unknown> = {
         model: req.model,
-        messages: toChatMessages(req.system, req.messages),
+        messages: toChatMessages(req.system, req.messages, { providerId: this.providerId, model: req.model }),
         stream: true,
         stream_options: { include_usage: true },
         max_tokens: req.maxTokens ?? 4096,
@@ -104,6 +114,8 @@ export class OpenAIChatAdapter implements ProviderClient {
         if (!choice) continue;
         const delta = choice.delta ?? {};
         if (delta.content) yield { type: "text", text: delta.content };
+        const rc = (delta as { reasoning_content?: string }).reasoning_content;
+        if (rc) reasoning += rc;
         for (const tc of delta.tool_calls ?? []) {
           const cur = toolAcc.get(tc.index) ?? { id: "", name: "", args: "" };
           if (tc.id) cur.id = tc.id;
@@ -130,6 +142,7 @@ export class OpenAIChatAdapter implements ProviderClient {
       usage,
       servedModel,
       finishReason: toolAcc.size ? "tool_calls" : finish === "length" ? "length" : finish === "content_filter" ? "refusal" : finish ? "stop" : "other",
+      replay: reasoning ? { reasoning_content: reasoning } : undefined,
     };
   }
 

@@ -1,4 +1,4 @@
-import { GoogleGenAI, type Content, type Part } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, type Content, type Part } from "@google/genai";
 import type { GenerateChunk, GenerateRequest, ImageRequest, ImageResult, ProviderClient, RunMessage } from "../types.js";
 import { toProviderError } from "./errors.js";
 
@@ -40,7 +40,8 @@ export function toGeminiContents(messages: RunMessage[], model: string): Content
   return out;
 }
 
-const thinkingLevel = { low: "low", medium: "medium", high: "high" } as const;
+// SDK enum values (ThinkingLevel). `max` is not a Gemini level; the catalog never resolves to it.
+const thinkingLevel: Record<string, ThinkingLevel> = { low: ThinkingLevel.LOW, medium: ThinkingLevel.MEDIUM, high: ThinkingLevel.HIGH, xhigh: ThinkingLevel.XHIGH };
 
 /** Gemini via the official @google/genai SDK. */
 export class GeminiAdapter implements ProviderClient {
@@ -65,7 +66,7 @@ export class GeminiAdapter implements ProviderClient {
           maxOutputTokens: req.maxTokens ?? 8192,
           abortSignal: req.signal,
           ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
-          ...(req.effort ? { thinkingConfig: { thinkingLevel: thinkingLevel[req.effort] as never } } : {}),
+          ...(req.effort && thinkingLevel[req.effort] ? { thinkingConfig: { thinkingLevel: thinkingLevel[req.effort] } } : {}),
           ...(req.tools?.length
             ? { tools: [{ functionDeclarations: req.tools.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.parameters })) }] }
             : {}),

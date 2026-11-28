@@ -1,7 +1,7 @@
 import type { ProviderDefinition } from "./types.js";
 
 /**
- * The eight ecosystems SYNTHESIS integrates, mapped to concrete, lawful access paths.
+ * The ecosystems SYNTHESIS Ω integrates, mapped to concrete, lawful access paths.
  * Facts about endpoints come from each vendor's official documentation as read on
  * 2026-11-28 (see docs/research/provider-research.md). Where an official page could
  * not be read, the note says so.
@@ -89,7 +89,23 @@ export const PROVIDERS: ProviderDefinition[] = [
     notes: [
       "透過官方 Messages API（@anthropic-ai/sdk）接入。",
       "開發 SYNTHESIS 的 Claude 與 SYNTHESIS 呼叫的 Claude API 是兩回事：API 需要你自己的金鑰。",
-      "支援的模型預設啟用官方伺服器端 refusal fallback（server-side-fallback beta）。",
+      "支援的模型（Fable 5.2、Opus 5.5、Sonnet 5.5 等）啟用 Anthropic 官方伺服器端 refusal fallback：由 Anthropic 依其政策在自家模型間處理；SYNTHESIS 本身不會把被拒絕的請求轉送給其他供應商。",
+    ],
+    local: false,
+  },
+  {
+    id: "xai",
+    name: "xAI Grok",
+    vendor: "xAI",
+    role: "開放討論與即時資訊",
+    kind: "openai",
+    defaultBaseUrl: "https://api.x.ai/v1",
+    needsCredential: true,
+    baseUrlConfigurable: false,
+    docsUrl: "https://docs.x.ai/docs/models",
+    notes: [
+      "透過 xAI 官方 API（Responses 端點 /v1/responses，官方文件以 OpenAI SDK 搭配 base_url 示範）接入。",
+      "X（Twitter）平台的即時內容需要另外的授權資料來源，本版本未接入，也不會宣稱可以搜尋 X。",
     ],
     local: false,
   },

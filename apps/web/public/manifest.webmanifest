@@ -1,1 +1,1 @@
-{ "name": "SYNTHESIS", "short_name": "SYNTHESIS", "start_url": "/", "display": "standalone", "background_color": "#f5f5f7", "theme_color": "#0f766e", "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+{ "name": "SYNTHESIS Ω", "short_name": "SYNTHESIS Ω", "start_url": "/", "display": "standalone", "background_color": "#f5f5f7", "theme_color": "#111315", "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }

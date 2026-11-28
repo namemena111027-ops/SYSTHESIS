@@ -117,14 +117,14 @@ export function redact(text: string): { text: string; count: number } {
 export function buildPolicy(settings: UserSettings, mode: ModeId, text: string, extra: { projectIsolated?: boolean; temporary?: boolean } = {}): DataPolicy {
   const findings = detectSensitive(text);
   const sensitivity: DataPolicy["sensitivity"] = findings.some((f) => f.severity === "high") ? "high" : findings.length ? "low" : "none";
-  const privacyMode = mode === "private" ? "private" : extra.temporary ? "temporary" : settings.privacyMode;
+  const privacyMode = mode === "private" || mode === "offline" ? "private" : extra.temporary ? "temporary" : settings.privacyMode;
   const localOnly = privacyMode === "private";
   const all = PROVIDERS.map((p) => p.id);
   let allowed = settings.allowedProviders ?? all;
   if (privacyMode === "restricted" && settings.allowedProviders === null) allowed = PROVIDERS.filter((p) => p.local).map((p) => p.id);
   if (localOnly) allowed = PROVIDERS.filter((p) => p.local).map((p) => p.id);
   const notes: string[] = [];
-  if (localOnly) notes.push("私密模式：僅使用本地模型，不向外部服務傳送任何內容。");
+  if (localOnly) notes.push(mode === "offline" ? "Ω Offline：只用本地模型與本地工具，不連任何外部網路。" : "私密模式：僅使用本地模型，不向外部服務傳送任何內容。");
   if (sensitivity === "high" && !localOnly) {
     notes.push(`偵測到敏感資料（${findings.filter((f) => f.severity === "high").map((f) => f.label).join("、")}）：限制為單一提供者，外送前遮蔽可遮蔽的項目，優先使用本地模型。`);
   }

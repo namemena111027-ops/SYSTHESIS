@@ -29,11 +29,12 @@ export class SettingsStore {
     return next;
   }
 
+  /** Spend billed to the user (their own keys). Local and sponsored usage never counts. */
   async spend(userId: string): Promise<{ todayUsd: number; monthUsd: number }> {
     const r = await this.db.query<{ today: number | null; month: number | null }>(
       `SELECT sum(cost_usd) FILTER (WHERE created_at >= date_trunc('day', now())) AS today,
               sum(cost_usd) FILTER (WHERE created_at >= date_trunc('month', now())) AS month
-       FROM model_invocations WHERE user_id=$1`,
+       FROM model_invocations WHERE user_id=$1 AND (billing_source = 'user_key' OR billing_source IS NULL AND provider_id <> 'local')`,
       [userId],
     );
     return { todayUsd: Number(r.rows[0]?.today ?? 0), monthUsd: Number(r.rows[0]?.month ?? 0) };

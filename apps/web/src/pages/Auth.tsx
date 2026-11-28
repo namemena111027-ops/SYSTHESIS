@@ -29,7 +29,7 @@ export function Auth() {
       <form className="card" onSubmit={submit} style={{ display: "grid", gap: 14 }}>
         <div>
           <Mark size={40} />
-          <h1>{mode === "login" ? "登入 SYNTHESIS" : "建立帳號"}</h1>
+          <h1>{mode === "login" ? "登入 SYNTHESIS Ω" : "建立帳號"}</h1>
           <p className="muted small" style={{ margin: 0 }}>統一認知架構的多模型人工智慧系統</p>
         </div>
         {mode === "register" && (

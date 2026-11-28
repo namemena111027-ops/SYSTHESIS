@@ -13,6 +13,7 @@ import {
   type UsageSummary,
 } from "@synthesis/schemas";
 import type { App } from "../app.js";
+import { PRODUCT_POLICY } from "../policy/productPolicy.js";
 import { getProvider, PROVIDERS } from "../gateway/providers.js";
 import { setSessionCookie, requireUser } from "../server.js";
 import { SESSION_COOKIE } from "../auth/auth.js";
@@ -72,10 +73,15 @@ export async function registerApiRoutes(f: FastifyInstance, app: App) {
   /* ───────────────────────── providers & models ───────────────────────── */
   f.get("/api/providers", async (req): Promise<ProviderStatus[]> => {
     const u = requireUser(req);
+    const access = await app.gateway.accessAll(u.id);
     return Promise.all(
       PROVIDERS.map(async (p) => {
         const meta = await app.vault.meta(u.id, p.id);
+        const a = access.get(p.id)!;
         return {
+          resource: a.status,
+          billingSource: a.billing,
+          resourceDetail: a.detail,
           id: p.id,
           name: p.name,
           vendor: p.vendor,
@@ -147,14 +153,16 @@ export async function registerApiRoutes(f: FastifyInstance, app: App) {
 
   f.get("/api/models", async (req): Promise<ModelInfo[]> => {
     const u = requireUser(req);
-    const usable = await app.gateway.usableProviders(u.id);
+    const access = await app.gateway.accessAll(u.id);
+    const usable = new Set([...access].filter(([, a]) => a.billing).map(([id]) => id));
     const local = usable.has("local") ? await app.gateway.localModels(u.id) : [];
     const models = await app.registry.allModels();
+    const evidence = await app.reasoning.evidence();
     return Promise.all(
       models.map(async (m) => {
         const def = getProvider(m.providerId);
         let reason: string | null = null;
-        if (!usable.has(m.providerId)) reason = m.providerId === "local" ? "本地推論端點未連線" : "提供者尚未連接";
+        if (!usable.has(m.providerId)) reason = access.get(m.providerId)?.detail ?? "提供者尚未連接";
         else if (m.providerId === "local" && !local.includes(m.modelId)) reason = "本地端點未載入此模型檔";
         return {
           providerId: m.providerId,
@@ -172,6 +180,15 @@ export async function registerApiRoutes(f: FastifyInstance, app: App) {
           available: !reason,
           unavailableReason: reason,
           scores: await app.registry.scores(m),
+          reasoning: m.reasoning
+            ? {
+                levels: m.reasoning.levels,
+                documentedMax: m.reasoning.documentedMax,
+                // Unconfirmed levels the API has already accepted here are reported as verified.
+                unconfirmed: m.reasoning.unconfirmed.filter((l) => evidence.get(`${m.providerId}/${m.modelId}`)?.get(l) !== false),
+                source: m.reasoning.source,
+              }
+            : null,
         };
       }),
     );
@@ -260,11 +277,55 @@ export async function registerApiRoutes(f: FastifyInstance, app: App) {
   });
   f.post("/api/approvals/:id", async (req) => {
     const u = requireUser(req);
-    const b = z.object({ decision: z.enum(["approved", "denied"]) }).parse(req.body);
+    const b = z.object({ decision: z.enum(["approved", "denied", "retry"]) }).parse(req.body);
     const ok = app.approvals.resolve(u.id, (req.params as { id: string }).id, b.decision);
     if (!ok) throw new HttpError(404, "授權請求不存在或已失效");
     await app.auth.audit(u.id, "approval.resolve", (req.params as { id: string }).id, { decision: b.decision }, req.ip);
     return { ok: true };
+  });
+
+  /* ───────────────────────── Ω policy & resources ───────────────────────── */
+  f.get("/api/omega/policy", async (req) => {
+    requireUser(req);
+    return { policy: PRODUCT_POLICY };
+  });
+  f.get("/api/omega/resources", async (req) => {
+    const u = requireUser(req);
+    const settings = await app.settings.get(u.id);
+    const access = await app.gateway.accessAll(u.id, settings.billing);
+    const sponsoredToday = await app.db.query<{ c: number | null; n: string }>(
+      `SELECT sum(cost_usd) AS c, count(*) AS n FROM model_invocations WHERE billing_source='sponsored' AND created_at >= date_trunc('day', now())`,
+    );
+    const mine = await app.db.query<{ billing_source: string | null; c: number | null; n: string }>(
+      `SELECT billing_source, sum(cost_usd) AS c, count(*) AS n FROM model_invocations WHERE user_id=$1 AND created_at >= date_trunc('month', now()) GROUP BY billing_source`,
+      [u.id],
+    );
+    const sp = app.config.sponsored;
+    return {
+      zeroUserCharge: settings.billing.zeroUserCharge,
+      providers: PROVIDERS.map((p) => ({ id: p.id, name: p.name, ...access.get(p.id)! })),
+      pools: app.gateway.scheduler.stats(),
+      sponsored: {
+        providers: Object.keys(sp.keys),
+        dailyBudgetUsd: sp.dailyUsd,
+        perUserDailyUsd: sp.perUserDailyUsd,
+        spentTodayUsd: Number(sponsoredToday.rows[0]?.c ?? 0),
+        callsToday: Number(sponsoredToday.rows[0]?.n ?? 0),
+      },
+      // Financial sustainability (operator view): what this month's usage would have cost by source.
+      myMonth: mine.rows.map((r) => ({ billingSource: r.billing_source ?? "unrecorded", costUsd: Number(r.c ?? 0), calls: Number(r.n) })),
+    };
+  });
+  f.post("/api/omega/consent/:providerId", async (req) => {
+    const u = requireUser(req);
+    const { providerId } = req.params as { providerId: string };
+    const def = getProvider(providerId);
+    if (!def || def.local || !def.needsCredential) throw new HttpError(400, "此提供者不會產生費用，不需要同意");
+    const b = z.object({ consent: z.boolean(), acknowledgement: z.string().max(200).optional() }).parse(req.body);
+    const cur = await app.settings.get(u.id);
+    const next = await app.settings.patch(u.id, { billing: { paidConsent: { ...cur.billing.paidConsent, [providerId]: b.consent } } });
+    await app.auth.audit(u.id, b.consent ? "billing.consent.grant" : "billing.consent.revoke", providerId, { acknowledgement: b.acknowledgement ?? null }, req.ip);
+    return next.billing;
   });
 
   /* ───────────────────────── memory ───────────────────────── */

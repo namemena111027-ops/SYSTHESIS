@@ -272,3 +272,103 @@ describe("request integrity and SSRF guards", () => {
     expect(ev.length === 0 || ev.some((e) => e.type === "error")).toBe(true);
   });
 });
+
+describe("SYNTHESIS Ω policies", () => {
+  const ofType = <T extends StreamEvent["type"]>(ev: StreamEvent[], t: T) => ev.filter((e) => e.type === t) as Extract<StreamEvent, { type: T }>[];
+
+  it("never re-routes a refused request to another provider (§35)", async () => {
+    let first = true;
+    behaviours.set("*", (req) => {
+      if (first) {
+        first = false;
+        return (async function* (): AsyncGenerator<GenerateChunk> {
+          yield { type: "done", usage: { inputTokens: 10, outputTokens: 0 }, finishReason: "refusal", refusal: { category: "cyber", explanation: null } };
+        })();
+      }
+      return say(`answered by ${req.model}`);
+    });
+    calls.length = 0;
+    const conv = await newConv();
+    const ev = await chat(conv, { content: "Say hi", mode: "adaptive" });
+    expect(calls).toHaveLength(1);
+    expect(ofType(ev, "model.refused")).toHaveLength(1);
+    const err = ofType(ev, "error")[0];
+    expect(err?.code).toBe("refused");
+    expect(text(ev)).toBe("");
+  });
+
+  it("a refusal from one council member stops the council: the arbiter never answers it", async () => {
+    behaviours.set("openai", async function* (): AsyncGenerator<GenerateChunk> {
+      yield { type: "done", usage: { inputTokens: 10, outputTokens: 0 }, finishReason: "refusal", refusal: { category: null, explanation: null } };
+    });
+    behaviours.set("anthropic", () => say("analysis"));
+    const conv = await newConv("council");
+    const ev = await chat(conv, { content: "請比較兩種方法", mode: "council" });
+    expect(ofType(ev, "error")[0]?.code).toBe("refused");
+    expect(text(ev)).toBe("");
+    behaviours.delete("openai");
+    behaviours.delete("anthropic");
+  });
+
+  it("negotiates the highest accepted reasoning level and records the proof", async () => {
+    const seen: (string | undefined)[] = [];
+    behaviours.set("openai", (req) => {
+      seen.push(req.effort);
+      if (req.effort === "max") throw new ProviderError("Unsupported value: 'max' is not supported with this model for reasoning.effort", "bad_request", 400);
+      return say(`effort=${req.effort}`);
+    });
+    const conv = await newConv();
+    const body = { content: "Say hi", mode: "manual", manual: { providerId: "openai", modelId: "gpt-6.2-astra", strategy: "single", effort: "max" } };
+    const ev = await chat(conv, body);
+    expect(text(ev)).toBe("effort=xhigh");
+    const done = ofType(ev, "model.completed")[0]!;
+    expect(done.reasoning).toMatchObject({ requested: "max", submitted: "xhigh", parameter: "reasoning.effort", basis: "verified" });
+    const rows = (await app.db.query<{ level: string; accepted: boolean }>(`SELECT level, accepted FROM reasoning_support WHERE model_id='gpt-6.2-astra' ORDER BY level`)).rows;
+    expect(rows).toEqual([{ level: "max", accepted: false }, { level: "xhigh", accepted: true }]);
+    const inv = (await app.db.query<{ submitted_reasoning: string; requested_reasoning: string; billing_source: string }>(`SELECT submitted_reasoning, requested_reasoning, billing_source FROM model_invocations WHERE model_id='gpt-6.2-astra' AND status='succeeded'`)).rows;
+    expect(inv.at(-1)).toMatchObject({ submitted_reasoning: "xhigh", requested_reasoning: "max" });
+    // Second request submits the verified maximum directly (no rejected attempt).
+    seen.length = 0;
+    await chat(conv, body);
+    expect(seen).toEqual(["xhigh"]);
+    behaviours.delete("openai");
+  });
+
+  it("Ω MAX asks before switching models and stops when the user declines", async () => {
+    behaviours.clear();
+    let failing: string | null = null;
+    behaviours.set("*", (req) => {
+      const provider = req.model.startsWith("gpt") ? "openai" : "anthropic";
+      failing ??= provider;
+      if (provider === failing) throw new ProviderError("upstream unauthorized", "auth", 401);
+      return say(`answered by ${req.model}`);
+    });
+    const decideWith = (decision: string) => async (e: StreamEvent) => {
+      if (e.type === "approval.required" && e.kind === "downgrade") await api("POST", `/api/approvals/${e.approvalId}`, { decision });
+    };
+    calls.length = 0;
+    const conv = await newConv("max");
+    const declined = await chat(conv, { content: "hi", mode: "max" }, decideWith("denied"));
+    expect(ofType(declined, "approval.required").map((a) => a.kind)).toContain("downgrade");
+    expect(ofType(declined, "error")[0]?.code).toBe("downgrade_declined");
+    expect(calls).toHaveLength(1);
+    const approved = await chat(conv, { content: "hi", mode: "max" }, decideWith("approved"));
+    expect(text(approved)).toMatch(/^answered by /);
+    expect(ofType(approved, "model.selected").some((s) => s.reason.includes("同意"))).toBe(true);
+  });
+
+  it("zero user charge: a stored key is not used without explicit paid-use consent", async () => {
+    await api("PUT", "/api/providers/xai/credential", { apiKey: "xai-test-1234567890abcdef" });
+    const before = ((await (await api("GET", "/api/providers")).json()) as any[]).find((p) => p.id === "xai");
+    expect(before.resource).toBe("authorization_required");
+    expect(before.billingSource).toBeNull();
+    const consent = await api("POST", "/api/omega/consent/xai", { consent: true, acknowledgement: "I understand xAI bills my key" });
+    expect(consent.status).toBe(200);
+    const after = ((await (await api("GET", "/api/providers")).json()) as any[]).find((p) => p.id === "xai");
+    expect(after.billingSource).toBe("user_key");
+    expect((await api("POST", "/api/omega/consent/local", { consent: true })).status).toBe(400);
+    const policy = (await (await api("GET", "/api/omega/policy")).json()) as { policy: { key: string; value: string }[] };
+    expect(policy.policy.find((p) => p.key === "Silent Downgrade")?.value).toBe("DISABLED");
+    await api("POST", "/api/omega/consent/xai", { consent: false });
+  });
+});

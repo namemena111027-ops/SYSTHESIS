@@ -5,30 +5,50 @@ import { Icon } from "../icons";
 import { SeriesChart } from "../components/Charts";
 import { toast, useApp, useData } from "../state";
 
-const CONNECTION: Record<string, { label: string; cls: string }> = {
-  connected: { label: "已連接", cls: "ok" },
-  untested: { label: "已設定（未測試）", cls: "accent" },
-  needs_credentials: { label: "尚未連接", cls: "" },
-  error: { label: "連線錯誤", cls: "danger" },
-  unreachable: { label: "端點無法連線", cls: "warn" },
-  native_only: { label: "需原生 App", cls: "warn" },
-  handoff_only: { label: "人工交接", cls: "warn" },
+/** Ω resource statuses (brief §8). */
+export const RESOURCE: Record<string, { label: string; cls: string }> = {
+  ready: { label: "Ready", cls: "ok" },
+  connected: { label: "Connected", cls: "accent" },
+  local: { label: "Local", cls: "ok" },
+  sponsored: { label: "Sponsored", cls: "ok" },
+  queued: { label: "Queued", cls: "accent" },
+  capacity_limited: { label: "Capacity Limited", cls: "warn" },
+  credentials_required: { label: "Credentials Required", cls: "" },
+  authorization_required: { label: "Authorization Required", cls: "warn" },
+  temporarily_unavailable: { label: "Temporarily Unavailable", cls: "danger" },
+  unsupported: { label: "Unsupported", cls: "" },
+  offline: { label: "Offline", cls: "warn" },
 };
 
+interface PolicyEntry {
+  key: string;
+  value: string;
+  meaning: string;
+  enforcedBy: string;
+}
+interface Resources {
+  zeroUserCharge: boolean;
+  providers: { id: string; name: string; status: string; billing: string | null; detail: string; pool: string | null }[];
+  pools: { pool: string; capacity: number; active: number; waiting: number }[];
+  sponsored: { providers: string[]; dailyBudgetUsd: number; perUserDailyUsd: number; spentTodayUsd: number; callsToday: number };
+  myMonth: { billingSource: string; costUsd: number; calls: number }[];
+}
+
 export function Settings() {
-  const [tab, setTab] = useState<"general" | "providers" | "privacy" | "budget">("general");
+  const [tab, setTab] = useState<"general" | "providers" | "privacy" | "budget" | "policy">("general");
   return (
     <div className="page">
       <div className="page-inner" style={{ maxWidth: 820 }}>
         <h1>設定</h1>
-        <p className="lede">個人化、模型提供者、隱私與預算。所有設定都儲存在伺服器上的你的帳號中。</p>
+        <p className="lede">個人化、模型與資源、隱私、零收費與 Ω 政策。所有設定都儲存在伺服器上的你的帳號中。</p>
         <div className="tabs" role="tablist">
           {(
             [
               ["general", "一般與個人化"],
-              ["providers", "模型提供者"],
+              ["providers", "模型與資源"],
               ["privacy", "隱私與記憶"],
-              ["budget", "預算與用量"],
+              ["budget", "零收費與用量"],
+              ["policy", "Ω 政策"],
             ] as const
           ).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>
@@ -38,6 +58,7 @@ export function Settings() {
         {tab === "providers" && <Providers />}
         {tab === "privacy" && <Privacy />}
         {tab === "budget" && <Budget />}
+        {tab === "policy" && <Policy />}
       </div>
     </div>
   );
@@ -127,8 +148,21 @@ function ProviderCard({ p, onChange }: { p: ProviderStatus; onChange: () => void
   const [base, setBase] = useState(p.baseUrl ?? "");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
-  const c = CONNECTION[p.connection] ?? { label: p.connection, cls: "" };
+  const c = RESOURCE[p.resource] ?? { label: p.resource, cls: "" };
   const editable = p.connection !== "native_only" && p.connection !== "handoff_only";
+  const [ack, setAck] = useState(false);
+  const consent = async (v: boolean) => {
+    setBusy(true);
+    try {
+      await api(`/api/omega/consent/${p.id}`, { body: { consent: v, acknowledgement: v ? `${p.vendor} 會依其價目向我的金鑰收費` : undefined } });
+      setAck(false);
+      onChange();
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
   const save = async () => {
     setBusy(true);
     try {
@@ -148,10 +182,22 @@ function ProviderCard({ p, onChange }: { p: ProviderStatus; onChange: () => void
       <div className="row wrap">
         <strong style={{ fontSize: 16 }}>{p.name}</strong>
         <span className={`chip ${c.cls}`}><span className="dot" />{c.label}</span>
+        {p.billingSource === "user_key" && <span className="chip warn">付費：你的金鑰</span>}
         {p.circuit !== "closed" && <span className="chip danger">斷路器：{p.circuit === "open" ? "開啟" : "半開"}</span>}
         <span className="spacer" />
         <a className="small" href={p.docsUrl} target="_blank" rel="noopener noreferrer">官方文件</a>
       </div>
+      <div className="small">{p.resourceDetail}</div>
+      {p.resource === "authorization_required" && p.credentialLast4 && (
+        <div className="notice warn small" style={{ display: "grid", gap: 8 }}>
+          <div>「零使用者收費」開啟中：SYNTHESIS 不會使用這把金鑰，因為 {p.vendor} 會依其價目向你收費。若要使用，請明確同意（可隨時撤銷；你設定的每日／每月上限仍然有效）。</div>
+          <label className="row small"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />我了解使用這把金鑰會由 {p.vendor} 向我收費</label>
+          <div><button className="btn sm" disabled={!ack || busy} onClick={() => void consent(true)}>同意付費使用</button></div>
+        </div>
+      )}
+      {p.billingSource === "user_key" && p.credentialLast4 && (
+        <div className="row small muted">你已同意付費使用這把金鑰。<button className="btn sm" disabled={busy} onClick={() => void consent(false)}>撤銷同意</button></div>
+      )}
       <div className="small muted">初始分工假設：{p.role}</div>
       <ul className="small muted" style={{ margin: 0, paddingLeft: "1.2em" }}>
         {p.notes.map((n, i) => <li key={i}>{n}</li>)}
@@ -198,7 +244,7 @@ function Providers() {
   const [brave, setBrave] = useState("");
   return (
     <div style={{ display: "grid", gap: 12 }}>
-      <div className="notice"><Icon.info size={18} /><div>使用你自己的 API 金鑰（BYOK）。金鑰以 AES-256-GCM 加密存放，只會在伺服器端呼叫官方 API 時使用。消費者訂閱（例如 ChatGPT Plus、Claude Pro）不包含 API 額度。</div></div>
+      <div className="notice"><Icon.info size={18} /><div>資源優先順序：本地模型（你的硬體）→ 平台贊助（營運者付費）→ 你自己的金鑰（需逐家同意付費）。金鑰以 AES-256-GCM 加密存放，只在伺服器端呼叫官方 API 時使用。消費者訂閱（例如 ChatGPT Plus、Claude Pro）不包含 API 額度。</div></div>
       {data?.map((p) => <ProviderCard key={p.id} p={p} onChange={reload} />)}
       <h2>工具服務</h2>
       <div className="card" style={{ display: "grid", gap: 8 }}>
@@ -259,22 +305,57 @@ function Privacy() {
 function Budget() {
   const { s, save } = useSettings();
   const { data: u } = useData<UsageSummary>("/api/usage");
+  const { data: r, reload } = useData<Resources>("/api/omega/resources");
   const [draft, setDraft] = useState<UserSettings["budget"] | null>(null);
   if (!s) return null;
   const b = draft ?? s.budget;
+  const month = (src: string) => r?.myMonth.find((x) => x.billingSource === src);
   return (
     <div style={{ display: "grid", gap: 16 }}>
+      <div className="list">
+        <Row title="零使用者收費（Zero User Charge）" desc="開啟時只使用本地與平台贊助資源；你的金鑰需逐家同意後才會使用。關閉後，已儲存的金鑰會直接使用並由供應商向你收費。">
+          <Switch label="零使用者收費" on={s.billing.zeroUserCharge} onChange={(v) => {
+            if (!v && !confirm("關閉後，所有已儲存的金鑰都可能被使用，並由各供應商向你收費。確定關閉？")) return;
+            void save({ billing: { zeroUserCharge: v } }).then(reload);
+          }} />
+        </Row>
+      </div>
+      {r && (
+        <div className="stat-tiles">
+          <div className="tile"><div className="l">本月本地呼叫</div><div className="v">{(month("local")?.calls ?? 0).toLocaleString()}</div><div className="nt">你的硬體，免費</div></div>
+          <div className="tile"><div className="l">本月平台贊助</div><div className="v">{(month("sponsored")?.calls ?? 0).toLocaleString()}</div><div className="nt">營運者支付 ${(month("sponsored")?.costUsd ?? 0).toFixed(4)}</div></div>
+          <div className="tile"><div className="l">本月向你收費（估）</div><div className="v">${(month("user_key")?.costUsd ?? 0).toFixed(4)}</div><div className="nt">{(month("user_key")?.calls ?? 0)} 次，使用你同意的金鑰</div></div>
+        </div>
+      )}
+      {r && (
+        <div className="card" style={{ display: "grid", gap: 8 }}>
+          <div className="genui-title">共享資源與公平佇列</div>
+          <div className="small muted">沒有訊息數上限。容量有限的資源以跨使用者公平輪替排程；排隊時會即時顯示位置。</div>
+          <div className="table-wrap">
+            <table className="data">
+              <thead><tr><th>資源</th><th className="r">容量</th><th className="r">使用中</th><th className="r">排隊</th></tr></thead>
+              <tbody>
+                {r.pools.map((p) => <tr key={p.pool}><td className="mono tiny">{p.pool}</td><td className="r">{p.capacity}</td><td className="r">{p.active}</td><td className="r">{p.waiting}</td></tr>)}
+              </tbody>
+            </table>
+          </div>
+          <div className="small">
+            平台贊助：{r.sponsored.providers.length ? `${r.sponsored.providers.join("、")}；今日預算 $${r.sponsored.dailyBudgetUsd.toFixed(2)}，已用 $${r.sponsored.spentTodayUsd.toFixed(4)}（${r.sponsored.callsToday} 次）；每人每日公平分配 $${r.sponsored.perUserDailyUsd.toFixed(3)}` : "此部署的營運者尚未設定贊助資源（SPONSORED_* 環境變數）。"}
+          </div>
+        </div>
+      )}
+      <h2 style={{ margin: "8px 0 0" }}>付費使用上限（僅適用你同意的金鑰）</h2>
       {u && (
         <div className="stat-tiles">
-          <div className="tile"><div className="l">今日花費（估算）</div><div className="v">${u.todayUsd.toFixed(4)}</div><div className="nt">上限 ${u.limits.dailyUsd}</div></div>
-          <div className="tile"><div className="l">本月花費（估算）</div><div className="v">${u.monthUsd.toFixed(4)}</div><div className="nt">上限 ${u.limits.monthlyUsd}</div></div>
-          <div className="tile"><div className="l">本月模型呼叫</div><div className="v">{u.byProvider.reduce((n, p) => n + p.calls, 0).toLocaleString()}</div><div className="nt">本地模型不計費</div></div>
+          <div className="tile"><div className="l">今日向你收費（估）</div><div className="v">${u.todayUsd.toFixed(4)}</div><div className="nt">你設定的上限 ${u.limits.dailyUsd}</div></div>
+          <div className="tile"><div className="l">本月向你收費（估）</div><div className="v">${u.monthUsd.toFixed(4)}</div><div className="nt">你設定的上限 ${u.limits.monthlyUsd}</div></div>
+          <div className="tile"><div className="l">本月模型呼叫</div><div className="v">{u.byProvider.reduce((n, p) => n + p.calls, 0).toLocaleString()}</div><div className="nt">含本地與贊助（不向你收費）</div></div>
         </div>
       )}
       <div className="list">
         {(
           [
-            ["perRequestUsd", "單次請求上限（USD）", "超過時 SYNTHESIS 會排除過貴的模型或降級策略"],
+            ["perRequestUsd", "單次請求上限（USD）", "超過時排除過貴的模型（這是你設定的花費上限，不是平台配額）"],
             ["dailyUsd", "每日上限（USD）", "預估超過剩餘額度時會先請你授權"],
             ["monthlyUsd", "每月上限（USD）", ""],
           ] as const
@@ -302,6 +383,30 @@ function Budget() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function Policy() {
+  const { data } = useData<{ policy: PolicyEntry[] }>("/api/omega/policy");
+  return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <div className="notice"><Icon.shield size={18} /><div>SYNTHESIS Ω 的產品政策。每一條都標出實際執行它的程式位置，可以在原始碼中查核。</div></div>
+      <div className="table-wrap">
+        <table className="data">
+          <thead><tr><th>政策</th><th>設定值</th><th>意義</th><th>執行位置</th></tr></thead>
+          <tbody>
+            {data?.policy.map((p) => (
+              <tr key={p.key}>
+                <td><strong>{p.key}</strong></td>
+                <td className="mono tiny">{p.value}</td>
+                <td className="small" style={{ whiteSpace: "normal", minWidth: 220 }}>{p.meaning}</td>
+                <td className="mono tiny" style={{ whiteSpace: "normal", maxWidth: 260 }}>{p.enforcedBy}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

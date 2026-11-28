@@ -7,6 +7,8 @@ export interface LiveRun extends RunRecord {
   approvals: { id: string; kind: string; summary: string; details: Record<string, unknown>; decision?: string }[];
   notices: string[];
   activeTasks: Record<string, { label: string; status: string; detail?: string }>;
+  /** Current queue position per step (fair scheduler), removed once the model starts streaming. */
+  queue: Record<string, string>;
   userMessageId?: string;
   assistantMessageId?: string;
 }
@@ -31,6 +33,7 @@ export function emptyLive(requestId = ""): LiveRun {
     approvals: [],
     notices: [],
     activeTasks: {},
+    queue: {},
   };
 }
 
@@ -65,10 +68,20 @@ export function applyEvent(s: LiveRun, e: StreamEvent): LiveRun {
       break;
     case "model.delta":
       n.steps = n.steps.map((x) => (x.id === e.stepId ? { ...x, output: (x.output ?? "") + e.text } : x));
+      if (n.queue[e.stepId]) n.queue = Object.fromEntries(Object.entries(n.queue).filter(([k]) => k !== e.stepId));
       break;
     case "model.completed":
-      n.steps = n.steps.map((x) => (x.id === e.stepId ? { ...x, status: "succeeded", usage: e.usage, latencyMs: e.latencyMs } : x));
+      n.steps = n.steps.map((x) =>
+        x.id === e.stepId ? { ...x, status: "succeeded", usage: e.usage, latencyMs: e.latencyMs, servedModel: e.servedModel, reasoning: e.reasoning, billingSource: e.billingSource } : x,
+      );
       n.usage = add(n.usage, e.usage);
+      if (n.queue[e.stepId]) n.queue = Object.fromEntries(Object.entries(n.queue).filter(([k]) => k !== e.stepId));
+      break;
+    case "queue.waiting":
+      n.queue = { ...n.queue, [e.stepId]: e.detail };
+      break;
+    case "model.refused":
+      n.notices = [...n.notices, `${e.modelId} 拒絕回應${e.category ? `（${e.category}）` : ""}：SYNTHESIS 不會把它轉送給其他模型。`];
       break;
     case "model.failed":
       n.steps = n.steps.map((x) => (x.id === e.stepId ? { ...x, status: e.willFallback ? "running" : "failed", error: e.error } : x));
@@ -122,6 +135,7 @@ export function applyEvent(s: LiveRun, e: StreamEvent): LiveRun {
       break;
     case "response.delta":
       n.text = s.text + e.text;
+      if (Object.keys(n.queue).length) n.queue = {};
       break;
     case "request.cancelled":
       n.status = "cancelled";

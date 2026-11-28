@@ -73,7 +73,7 @@ export function Evals() {
                   {available.map((m) => <option key={`${m.providerId}/${m.modelId}`} value={`model:${m.providerId}/${m.modelId}`}>{m.displayName}</option>)}
                 </optgroup>
                 <optgroup label="SYNTHESIS 完整流程">
-                  {["adaptive", "instant", "deep", "council", "private"].map((id) => {
+                  {["max", "adaptive", "instant", "council", "private"].map((id) => {
                     const m = MODES.find((x) => x.id === id)!;
                     return <option key={id} value={`system:${id}`}>SYNTHESIS・{m.zhName}</option>;
                   })}

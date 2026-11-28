@@ -2,6 +2,7 @@ import path from "node:path";
 import type { Config } from "./config.js";
 import { migrate, openDb, type Db } from "./db/index.js";
 import { AuthService } from "./auth/auth.js";
+import { ReasoningLedger } from "./gateway/reasoning.js";
 import { ModelGateway } from "./gateway/gateway.js";
 import { ModelRegistry } from "./gateway/registry.js";
 import type { ProviderClient } from "./gateway/types.js";
@@ -34,6 +35,7 @@ export interface App {
   approvals: ApprovalBroker;
   core: CognitiveCore;
   evals: EvalService;
+  reasoning: ReasoningLedger;
 }
 
 export async function createApp(config: Config, opts: { db?: Db; clientOverride?: (userId: string, providerId: string) => Promise<ProviderClient | null> } = {}): Promise<App> {
@@ -52,9 +54,11 @@ export async function createApp(config: Config, opts: { db?: Db; clientOverride?
   const files = new FileService(db, embedder, config.dataDir);
   const conversations = new ConversationStore(db);
   const settings = new SettingsStore(db);
+  gateway.setPrefsSource(async (userId) => (await settings.get(userId)).billing);
   const artifacts = new ArtifactStore(db, config.dataDir);
   const approvals = new ApprovalBroker(db);
-  const core = new CognitiveCore({ db, config, gateway, router, vault, conversations, settings, memory, files, artifacts, approvals });
+  const reasoning = new ReasoningLedger(db);
+  const core = new CognitiveCore({ db, config, gateway, router, vault, conversations, settings, memory, files, artifacts, approvals, reasoning });
   const evals = new EvalService(db, gateway, registry, config.evalDatasetsDir, { ...config.sandbox, rootDir: path.join(config.dataDir, "sandbox") });
-  return { config, db, auth: new AuthService(db), vault, registry, gateway, router, embedder, memory, files, conversations, settings, artifacts, approvals, core, evals };
+  return { config, db, auth: new AuthService(db), vault, registry, gateway, router, embedder, memory, files, conversations, settings, artifacts, approvals, core, evals, reasoning };
 }
