@@ -256,3 +256,19 @@ describe("credentials", () => {
     expect(providers).toContain("cdef");
   });
 });
+
+describe("request integrity and SSRF guards", () => {
+  it("rejects private-network base URLs for cloud providers and foreign parent ids", async () => {
+    const bad = await api("PUT", "/api/providers/deepseek/credential", { apiKey: "sk-test-1234567890abcdef", baseUrl: "https://169.254.169.254/latest" });
+    expect(bad.status).toBe(400);
+    const http = await api("PUT", "/api/providers/deepseek/credential", { baseUrl: "http://example.com/v1" });
+    expect(http.status).toBe(400);
+    behaviours.set("*", () => say("ok"));
+    const a = await newConv();
+    await chat(a, { content: "hi" });
+    const detailA = (await (await api("GET", `/api/conversations/${a}`)).json()) as any;
+    const b = await newConv();
+    const ev = await chat(b, { content: "x", parentId: detailA.messages[0].id });
+    expect(ev.length === 0 || ev.some((e) => e.type === "error")).toBe(true);
+  });
+});

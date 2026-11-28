@@ -84,6 +84,7 @@ export class CognitiveCore {
       attachmentIds = um.content.flatMap((p) => (p.type === "file" || p.type === "image" ? [p.attachmentId ?? ""] : [])).filter(Boolean);
     } else {
       const parentId = body.parentId === undefined ? conv.active_leaf_id : body.parentId;
+      if (parentId && !rows.some((r) => r.id === parentId)) throw Object.assign(new Error("parentId 不屬於此對話"), { statusCode: 400 });
       const files = await d.files.getMany(userId, attachmentIds);
       const parts: ContentPart[] = [
         ...(userText ? [{ type: "text" as const, text: userText }] : []),

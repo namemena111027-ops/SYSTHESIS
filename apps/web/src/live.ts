@@ -60,7 +60,7 @@ export function applyEvent(s: LiveRun, e: StreamEvent): LiveRun {
     }
     case "model.started":
       n.steps = n.steps.some((x) => x.id === e.stepId)
-        ? n.steps.map((x) => (x.id === e.stepId ? { ...x, status: "running", providerId: e.providerId, modelId: e.modelId, error: undefined } : x))
+        ? n.steps.map((x) => (x.id === e.stepId ? { ...x, status: "running", providerId: e.providerId, modelId: e.modelId, error: undefined, output: x.role === "agent" ? x.output : undefined } : x))
         : [...n.steps, { id: e.stepId, role: "answer", label: e.stepId, providerId: e.providerId, modelId: e.modelId, status: "running" }];
       break;
     case "model.delta":

@@ -74,7 +74,9 @@ export class Run {
       }
       case "model.started": {
         const s = this.step(e.stepId);
-        if (s) Object.assign(s, { status: "running", providerId: e.providerId, modelId: e.modelId, error: undefined });
+        // A (re)attempt starts clean: output from a failed attempt is not mixed into the fallback's output.
+        // Tool-loop steps stream to the response, so their step output is unaffected.
+        if (s) Object.assign(s, { status: "running", providerId: e.providerId, modelId: e.modelId, error: undefined, ...(s.role !== "agent" ? { output: undefined } : {}) });
         break;
       }
       case "model.delta": {

@@ -26,6 +26,10 @@
 
 只允許 http/https、拒絕帳密網址與內部主機名；每一跳（含重新導向，最多 3 次）都解析 DNS 並拒絕私有、迴路、鏈路本地、CGNAT、多播與雲端中繼資料位址；回應大小與時間上限。**已知限制**：DNS 解析與實際連線之間存在 rebinding 時間差；在出口代理後方時由代理解析。高風險部署應在網路層再加一道出口白名單。
 
+## 使用者自訂 Base URL
+
+伺服器會把使用者的金鑰送到提供者的 Base URL，因此這也是 SSRF 入口：雲端提供者的自訂 Base URL 必須是 `https` 且解析到公開位址；「本地模型」端點只有在 `ALLOW_CUSTOM_LOCAL_ENDPOINTS=true` 時才能由使用者自訂（正式環境預設關閉，由管理者以 `LOCAL_INFERENCE_URL` 設定）。
+
 ## 上傳
 
 大小上限 50 MB；圖片限 PNG/JPEG/GIF/WebP；檔案以隨機 ID 存放於使用者目錄，不使用原檔名作路徑；下載時以 `attachment` 提供並附 sandbox CSP。未實作：防毒掃描（建議以 ClamAV 等在上傳管線加入）。

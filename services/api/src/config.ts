@@ -31,6 +31,8 @@ export interface Config {
   embeddings: { enabled: boolean; model: string; cacheDir: string };
   publicOrigin: string | null;
   evalDatasetsDir: string;
+  /** Let users point the "local" provider at arbitrary (incl. private-network) URLs. Off in production (SSRF). */
+  allowCustomLocalEndpoints: boolean;
 }
 
 function loadMasterKey(env: Config["env"], dataDir: string): { key: Buffer; source: Config["masterKeySource"] } {
@@ -86,6 +88,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     },
     publicOrigin: process.env.PUBLIC_ORIGIN ?? null,
     evalDatasetsDir: process.env.EVAL_DATASETS_DIR ?? path.join(REPO_ROOT, "evaluations", "datasets"),
+    allowCustomLocalEndpoints: bool(process.env.ALLOW_CUSTOM_LOCAL_ENDPOINTS, env !== "production"),
     ...overrides,
   };
 }

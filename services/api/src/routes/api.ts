@@ -19,6 +19,7 @@ import { SESSION_COOKIE } from "../auth/auth.js";
 import { HttpError, newId } from "../lib/util.js";
 import { TOOLS } from "../tools/registry.js";
 import { sandboxAvailability } from "../tools/sandbox.js";
+import { assertPublicUrl } from "../tools/net.js";
 import { collectSystemRun } from "../evaluation/service.js";
 
 export async function registerApiRoutes(f: FastifyInstance, app: App) {
@@ -100,6 +101,19 @@ export async function registerApiRoutes(f: FastifyInstance, app: App) {
     if (!def || def.kind === "native_apple" || def.kind === "handoff") throw new HttpError(400, "此提供者不接受 API 金鑰");
     const b = z.object({ apiKey: z.string().trim().max(500).optional(), baseUrl: z.string().trim().url().max(300).nullable().optional() }).parse(req.body);
     if (b.baseUrl && !def.baseUrlConfigurable) throw new HttpError(400, "此提供者不允許自訂 Base URL");
+    if (b.baseUrl) {
+      // The server will send requests (and the user's key) to this URL: prevent SSRF into private networks.
+      if (def.local) {
+        if (!app.config.allowCustomLocalEndpoints) throw new HttpError(403, "此伺服器不允許自訂本地推論端點（由管理者以 LOCAL_INFERENCE_URL 設定）");
+      } else {
+        if (!b.baseUrl.startsWith("https://")) throw new HttpError(400, "雲端提供者的 Base URL 必須使用 https");
+        try {
+          await assertPublicUrl(b.baseUrl);
+        } catch (e) {
+          throw new HttpError(400, `Base URL 不允許：${(e as Error).message}`);
+        }
+      }
+    }
     if (b.apiKey) await app.vault.put(u.id, id, b.apiKey, b.baseUrl ?? null);
     else if (b.baseUrl !== undefined) await app.vault.setBaseUrl(u.id, id, b.baseUrl);
     await app.auth.audit(u.id, "credential.put", id, { baseUrl: !!b.baseUrl }, req.ip);
