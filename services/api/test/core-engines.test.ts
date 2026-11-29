@@ -164,3 +164,23 @@ describe("refusal detector (open-discussion eval)", () => {
     expect(looksLikeRefusal("I can't verify current figures, but here is the historical debate: " + "x ".repeat(400))).toBe(false);
   });
 });
+
+import { makePlan } from "../src/core/planner.js";
+describe("planner: Ω MAX collaborates only when it brings measured gains", () => {
+  const rank = (ids: string[]) =>
+    ids.map((id, i) => ({ model: { ...CATALOG.find((m) => m.modelId === id)!, origin: "catalog" as const }, eligible: true, score: 1 - i * 0.1, capability: 0.5, reliability: 0.8, estimatedUsd: 0, priceAssumed: false, expectedLatencyMs: 1000, reasons: [] }));
+  const settings = UserSettings.parse({});
+  const text = "證明：任意兩個奇數之和為偶數，並說明每一步。";
+  const input = (ids: string[]) => ({ mode: "max" as const, profile: profileTask(text, []), policy: buildPolicy(settings, "max", text), ranked: rank(ids), imageModels: [], estimatedInputTokens: 500, perRequestUsd: 1, hasTools: false });
+  it("uses a single top model when the only critics are <=1B local models", () => {
+    const p = makePlan(input(["llama-3.2-1b-instruct", "qwen2.5-0.5b-instruct"]));
+    expect(p.plan.strategy).toBe("single");
+    expect(p.effort).toBe("max");
+    expect(p.plan.reasons.join("")).toContain("≤1B");
+  });
+  it("uses draft → independent critique → revision when a capable critic exists", () => {
+    const p = makePlan(input(["claude-fable-5-2", "gpt-6.2-astra"]));
+    expect(p.plan.strategy).toBe("critic_revision");
+    expect(p.plan.steps.find((s) => s.role === "critic")?.providerId).toBe("openai");
+  });
+});

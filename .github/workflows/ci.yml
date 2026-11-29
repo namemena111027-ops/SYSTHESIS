@@ -15,5 +15,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm --filter @synthesis/api test
         env: { NODE_ENV: test }
+      - run: pnpm --filter @synthesis/web test
+      - run: pnpm --filter @synthesis/schemas test
       - run: pnpm --filter @synthesis/web build
       - run: pnpm --filter @synthesis/api build
