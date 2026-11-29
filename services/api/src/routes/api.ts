@@ -52,7 +52,7 @@ export async function registerApiRoutes(f: FastifyInstance, app: App) {
     const local = await fetch(`${app.config.localInferenceAdminUrl}/health`, { signal: AbortSignal.timeout(1500) }).then((r) => r.ok).catch(() => false);
     return {
       ok: true,
-      version: "0.1.0",
+      version: "0.2.0",
       database: app.db.driver,
       embeddings: app.embedder.status,
       localInference: local,

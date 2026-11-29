@@ -52,7 +52,7 @@
 | 資源優先順序：本地 → 平台贊助 → 經同意的使用者金鑰 | 正式測試通過 | `gateway.access()` |
 | 平台贊助資源（營運者金鑰、每日平台預算、每人公平分配） | 可執行核心；受外部資源限制 | `SPONSORED_*` 環境變數；本部署未設定任何贊助 |
 | Hidden Paid Fallback 禁止 | 正式測試通過 | 贊助耗盡回報 Capacity Limited，不改用付費金鑰 |
-| 無平台訊息配額；公平佇列 | 正式測試通過 | `FairScheduler`：執行中工作較少者優先、再依最久未服務；即時排隊位置；取消即離開佇列 |
+| 無平台訊息配額；公平佇列 | 正式測試通過 | `FairScheduler`：執行中工作較少者優先、再依最久未服務；即時排隊位置；取消即離開佇列。實測：兩位使用者共用一個本地資源時，第二位收到「排隊中：第 1 位」並完成 |
 | 11 種資源狀態 | 正式測試通過 | Ready / Connected / Local / Sponsored / Queued / Capacity Limited / Credentials Required / Authorization Required / Temporarily Unavailable / Unsupported / Offline |
 | 財務可持續性監控 | 可執行核心 | 本月依付費來源（本地／贊助／使用者）統計呼叫數與估算成本；GPU、頻寬、儲存成本未計量 |
 | GPU 叢集、動態批次、多 GPU | 缺少運算能力 | 本環境無 GPU |
@@ -100,7 +100,7 @@
 | Studio：藝術總監 → 模型專用提示詞 → 影像 API | API 已接入；受外部資源限制 |
 | 影片時間序列分析（抽幀、場景、逐幀差異、1/5 慢速、關鍵幀） | 正式測試通過 |
 | 角色一致性登錄、影片生成、音樂 | 尚未開發 |
-| Ω Live：按鍵說話 → 本機 Whisper（transformers.js）辨識 → 回答 → 瀏覽器朗讀 | 可執行核心（STT 以公開語音樣本實測） |
+| Ω Live：按鍵說話 → 本機 Whisper（transformers.js）辨識 → 回答 → 瀏覽器朗讀 | 正式測試通過（瀏覽器以模擬麥克風播放真實語音樣本：辨識、送出、7 秒內回答並朗讀） |
 | 全雙工即時語音、打斷、相機／螢幕分享 | 尚未開發 |
 | Python 沙盒（CPU／記憶體／檔案大小／網路隔離） | 正式測試通過 |
 | Engineer 工作區（檔案瀏覽、終端、預覽、Git） | 尚未開發（目前為沙盒程式執行） |

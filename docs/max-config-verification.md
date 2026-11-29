@@ -39,7 +39,16 @@
 
 ## 4. 本環境的真實證明紀錄
 
-PROOF_PLACEHOLDER
+2026-11-29，本機實際執行（`LOCAL_CONCURRENCY=1`，兩位使用者同時送出請求）。只有本地模型可用，因此證明如實顯示「模型無此參數」，而不是假裝送出了 max：
+
+| 使用者／模式 | 實際模型（served） | 要求 | 實際送出 | 依據 | 付費來源 | 其他 |
+|---|---|---|---|---|---|---|
+| A ／ Ω MAX「用兩句話介紹臺北 101」 | `llama-3.2-1b-instruct` | `max` | 無 | 模型無此參數 | local | 計畫理由：「簡單對話，由最高配置的單一模型直接回答」 |
+| B ／ Instant「Say hello…」 | `llama-3.2-1b-instruct` | `low` | 無 | 模型無此參數 | local | 收到 `queue.waiting`：「排隊中：第 1 位（本地運算，跨使用者公平輪替；沒有訊息數上限）」 |
+
+同一份紀錄也寫入 `model_invocations`（`requested_reasoning = max`、`submitted_reasoning = NULL`、`billing_source = local`）。注意：1B 模型對臺北 101 的描述有事實錯誤（例如樓層數），這是本地小模型的品質限制，與證明機制無關。
+
+設定雲端金鑰或贊助額度後，這張表會出現例如「`claude-fable-5-2`｜`max` → `max`｜文件」或「`gpt-6.2-astra`｜`max` → `xhigh`｜API 已實測（API 拒絕 max）」的真實紀錄；在那之前，雲端最高配置一律視為**未驗證**。
 
 ## 5. 「最高配置不等於全部模型同時執行」
 
