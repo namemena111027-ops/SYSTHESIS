@@ -363,6 +363,15 @@ app.post<{ Body: ChatBody }>("/v1/chat/completions", async (req, reply) => {
 
   const l = await ensureLoaded(body.model);
   const release = await l.slots.acquire(abort.signal);
+  // node-llama-cpp reclaims a disposed sequence asynchronously, so a slot can be free in our
+  // semaphore before the context has a sequence again ("No sequences left"). Wait for it.
+  for (let waited = 0; l.context.sequencesLeft === 0; waited += 20) {
+    if (abort.signal.aborted || waited > 15_000) {
+      release();
+      throw Object.assign(new Error(abort.signal.aborted ? "aborted while waiting for a sequence" : "no free sequence after 15 s"), { statusCode: 503 });
+    }
+    await new Promise((r) => setTimeout(r, 20));
+  }
   const sequence = l.context.getSequence();
   const chat = new LlamaChat({ contextSequence: sequence });
   const id = `chatcmpl-${randomUUID()}`;

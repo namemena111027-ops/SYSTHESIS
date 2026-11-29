@@ -3,6 +3,7 @@ import type { AttachmentDTO, ConversationDetail, MessageDTO, ModeId, UserSetting
 import { api, streamChat } from "../api";
 import { Icon, Mark } from "../icons";
 import { applyEvent, emptyLive, type LiveRun } from "../live";
+import { speak } from "../voice";
 import { Composer } from "../components/Composer";
 import { Markdown } from "../components/Markdown";
 import { ApprovalCard, Progress, RunDetails, STRATEGY_LABEL } from "../components/RunDetails";
@@ -95,6 +96,8 @@ export function Chat({ conversationId: routeId }: { conversationId: string | nul
         toast((e as Error).message, "error");
       }
     } finally {
+      // Ω Live: read the finished answer aloud.
+      if (mode === "live" && state.status === "complete" && state.text) speak(state.text);
       abortRef.current = null;
       await load(id);
       setPendingUser(null);

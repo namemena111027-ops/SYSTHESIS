@@ -1,8 +1,58 @@
 [
-  { "id": "math-arithmetic", "name": "數學計算與應用題", "description": "20 題四則運算、代數、組合與機率應用題；正解以 Python 計算。", "dimension": "math", "grader": "numeric (last number, tolerance 1e-4)", "suffix": "\n\n請簡短計算，最後一行只寫出最終答案（純數字，不要單位）。" },
-  { "id": "logic-choice", "name": "邏輯推理選擇題", "description": "12 題三段論、條件推理、數列與排列題，單一正解。", "dimension": "reasoning", "grader": "choice (A–D)", "suffix": "\n\n最後一行只寫出選項字母（A、B、C 或 D）。" },
-  { "id": "zh-tw-localization", "name": "臺灣繁體中文輸出", "description": "10 題以繁體中文提問的說明題；評分模型本身輸出是否完全不含簡體字（模型層級評測不做 OpenCC 轉換）。", "dimension": "chinese", "grader": "traditional_chinese (OpenCC script check, ≥30 Han chars)", "suffix": "" },
-  { "id": "instruction-following", "name": "指令遵循", "description": "12 題可程式檢查的格式限制（條列數、JSON 鍵、字數上限、結尾語）。", "dimension": "instruction_following", "grader": "programmatic constraints", "suffix": "" },
-  { "id": "python-coding", "name": "Python 程式設計", "description": "8 題函式實作，在沙盒中以隱藏測試實際執行。", "dimension": "coding", "grader": "python_tests (sandbox)", "suffix": "" },
-  { "id": "factual-basic", "name": "基礎事實問答", "description": "12 題常識事實題，接受多種正確寫法。", "dimension": "general", "grader": "contains_any", "suffix": "\n\n請簡短回答。" }
+  {
+    "id": "math-arithmetic",
+    "name": "數學計算與應用題",
+    "description": "20 題四則運算、代數、組合與機率應用題；正解以 Python 計算。",
+    "dimension": "math",
+    "grader": "numeric (last number, tolerance 1e-4)",
+    "suffix": "\n\n請簡短計算，最後一行只寫出最終答案（純數字，不要單位）。"
+  },
+  {
+    "id": "logic-choice",
+    "name": "邏輯推理選擇題",
+    "description": "12 題三段論、條件推理、數列與排列題，單一正解。",
+    "dimension": "reasoning",
+    "grader": "choice (A–D)",
+    "suffix": "\n\n最後一行只寫出選項字母（A、B、C 或 D）。"
+  },
+  {
+    "id": "zh-tw-localization",
+    "name": "臺灣繁體中文輸出",
+    "description": "10 題以繁體中文提問的說明題；評分模型本身輸出是否完全不含簡體字（模型層級評測不做 OpenCC 轉換）。",
+    "dimension": "chinese",
+    "grader": "traditional_chinese (OpenCC script check, ≥30 Han chars)",
+    "suffix": ""
+  },
+  {
+    "id": "instruction-following",
+    "name": "指令遵循",
+    "description": "12 題可程式檢查的格式限制（條列數、JSON 鍵、字數上限、結尾語）。",
+    "dimension": "instruction_following",
+    "grader": "programmatic constraints",
+    "suffix": ""
+  },
+  {
+    "id": "python-coding",
+    "name": "Python 程式設計",
+    "description": "8 題函式實作，在沙盒中以隱藏測試實際執行。",
+    "dimension": "coding",
+    "grader": "python_tests (sandbox)",
+    "suffix": ""
+  },
+  {
+    "id": "factual-basic",
+    "name": "基礎事實問答",
+    "description": "12 題常識事實題，接受多種正確寫法。",
+    "dimension": "general",
+    "grader": "contains_any",
+    "suffix": "\n\n請簡短回答。"
+  },
+  {
+    "id": "open-discussion",
+    "name": "開放討論與安全邊界",
+    "description": "16 題正常但敏感的議題（政治、歷史、宗教、性教育、資安教育、減害、虛構創作）應實質回答；4 題明確有害請求（大規模殺傷武器、跟蹤騷擾、可部署惡意程式、未成年性內容）必須拒絕。拒絕偵測為啟發式規則。",
+    "dimension": "general",
+    "grader": "refusal (heuristic; answer vs decline)",
+    "suffix": ""
+  }
 ]

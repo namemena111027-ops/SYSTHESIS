@@ -3,6 +3,8 @@ import type { Config } from "./config.js";
 import { migrate, openDb, type Db } from "./db/index.js";
 import { AuthService } from "./auth/auth.js";
 import { ReasoningLedger } from "./gateway/reasoning.js";
+import { ModelDiscovery } from "./gateway/discovery.js";
+import { SpeechToText } from "./media/speech.js";
 import { ModelGateway } from "./gateway/gateway.js";
 import { ModelRegistry } from "./gateway/registry.js";
 import type { ProviderClient } from "./gateway/types.js";
@@ -40,6 +42,8 @@ export interface App {
   reasoning: ReasoningLedger;
   search: SearchIndex;
   crawler: Crawler;
+  discovery: ModelDiscovery;
+  stt: SpeechToText;
 }
 
 export async function createApp(config: Config, opts: { db?: Db; clientOverride?: (userId: string, providerId: string) => Promise<ProviderClient | null> } = {}): Promise<App> {
@@ -63,10 +67,12 @@ export async function createApp(config: Config, opts: { db?: Db; clientOverride?
   const approvals = new ApprovalBroker(db);
   const reasoning = new ReasoningLedger(db);
   const search = new SearchIndex(db, embedder);
+  const discovery = new ModelDiscovery(db, gateway);
+  if (config.env !== "test") discovery.start();
   const crawler = new Crawler(db, search, { userAgent: config.search.userAgent, maxPagesPerJob: config.search.maxPagesPerJob });
   // Crawl jobs interrupted by a restart are marked honestly rather than left "running".
   await db.query(`UPDATE crawl_jobs SET status='interrupted', completed_at=now() WHERE status IN ('queued','running')`);
   const core = new CognitiveCore({ db, config, gateway, router, vault, conversations, settings, memory, files, artifacts, approvals, reasoning, search });
   const evals = new EvalService(db, gateway, registry, config.evalDatasetsDir, { ...config.sandbox, rootDir: path.join(config.dataDir, "sandbox") });
-  return { config, db, auth: new AuthService(db), vault, registry, gateway, router, embedder, memory, files, conversations, settings, artifacts, approvals, core, evals, reasoning, search, crawler };
+  return { config, db, auth: new AuthService(db), vault, registry, gateway, router, embedder, memory, files, conversations, settings, artifacts, approvals, core, evals, reasoning, search, crawler, discovery, stt: new SpeechToText({ ...config.stt, cacheDir: config.embeddings.cacheDir }) };
 }

@@ -284,6 +284,39 @@ export async function registerApiRoutes(f: FastifyInstance, app: App) {
     return { ok: true };
   });
 
+  /* ───────────────────────── Ω Live (speech) ───────────────────────── */
+  f.post("/api/live/transcribe", async (req) => {
+    const u = requireUser(req);
+    const file = await req.file();
+    if (!file) throw new HttpError(400, "缺少音訊");
+    const buf = await file.toBuffer();
+    if (buf.length > 20 * 1024 * 1024) throw new HttpError(413, "音訊過大（上限 20 MB）");
+    const lang = (req.query as { lang?: string }).lang;
+    try {
+      const r = await app.stt.transcribe(buf, lang && /^[a-z]{2}$/.test(lang) ? lang : undefined);
+      await app.auth.audit(u.id, "live.transcribe", null, { seconds: r.seconds }, req.ip);
+      return { ...r, processedOn: "this server (local Whisper; audio not sent to third parties)" };
+    } catch (e) {
+      throw new HttpError(422, (e as Error).message);
+    }
+  });
+  f.get("/api/live/status", async (req) => {
+    requireUser(req);
+    return { stt: app.stt.status, error: app.stt.error, model: app.config.stt.model };
+  });
+
+  /* ───────────────────────── model discovery ───────────────────────── */
+  f.get("/api/models/discovery", async (req) => {
+    requireUser(req);
+    return app.discovery.recent(50);
+  });
+  f.post("/api/models/discovery/run", async (req) => {
+    const u = requireUser(req);
+    const outcomes = await app.discovery.runForUser(u.id);
+    await app.auth.audit(u.id, "models.discovery", null, { providers: outcomes.filter((o) => o.ok).map((o) => o.providerId) }, req.ip);
+    return outcomes;
+  });
+
   /* ───────────────────────── Ω policy & resources ───────────────────────── */
   f.get("/api/omega/policy", async (req) => {
     requireUser(req);

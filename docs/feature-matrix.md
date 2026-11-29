@@ -1,151 +1,130 @@
-# 功能完成度矩陣
+# SYNTHESIS Ω 功能完成度矩陣
 
-> 依據 SYNTHESIS 主提示詞（第一～五十二篇）逐項標示。只有實際執行並確認的項目才標為「已驗證」。最後更新：2026-11-28。
+> 依 SYNTHESIS Ω 提示詞（第一～一百六十七章）逐項標示，最後更新 2026-11-29。狀態用語採用提示詞第一百六十四章的分類；只有在本開發環境實際執行並檢查過的項目才標為「可執行核心」以上。開發環境：4 vCPU、無 GPU、**沒有任何雲端模型 API 金鑰**，因此所有雲端供應商只能標為「API 已接入（未以真實金鑰驗證）」。
 
-| 標記 | 意義 |
+| 狀態 | 意義 |
 |---|---|
-| ✅ 已驗證 | 在開發環境中以真實元件端對端執行並檢查結果（本地模型、真實工具、真實瀏覽器） |
-| 🟢 已實作＋測試 | 程式完成並有自動化測試（含以模擬官方格式的協定測試） |
-| 🟡 已實作，待授權 | 程式完成，但需要使用者自己的 API 金鑰或服務才能實測；尚未對真實服務驗證 |
-| 🟠 部分實作 | 有可運作的子集，缺少部分需求 |
-| 🔵 設計完成 | 有文件化設計，尚未寫程式 |
-| ⚪ 未開發 | 尚未開始 |
-| ⛔ 不支援 | 外部服務未提供合法途徑，SYNTHESIS 不會以違規方式實作 |
+| **正式測試通過** | 有自動化測試，且在本環境以真實元件端對端執行（本地模型、真實網站、真實瀏覽器） |
+| **可執行核心** | 真實可運作，但只涵蓋需求的一部分 |
+| **API 已接入** | Adapter、憑證、參數轉換已實作並有協定測試；未以真實金鑰呼叫 |
+| **最高配置已驗證** | 以真實金鑰確認最高推理等級被 API 接受 —— **目前沒有任何雲端模型達到此狀態** |
+| **受外部資源限制** | 程式就緒，缺金鑰、贊助資源或硬體 |
+| **缺少授權** | 需要供應商正式授權才能合法接入 |
+| **無法合法接入** | 沒有合法途徑，不會以違規方式實作 |
+| **尚未開發** | 沒有程式 |
 
-## 八大生態接入（第三～十一篇）
+## 1. 最高配置模型生態（第三～十二篇）
 
-| 生態 | 接入方式 | 狀態 | 說明 |
+| 生態 / 模型 | 接入方式 | 推理參數（官方文件） | 狀態 |
 |---|---|---|---|
-| OpenAI GPT | 官方 Responses API（`openai` SDK） | 🟡 | 串流、function calling、推理力度、同模型加密推理重送、影像生成。協定測試通過；無金鑰未實測 |
-| Google Gemini | 官方 Gemini API（`@google/genai`） | 🟡 | 串流、function calling、thinking level、thought signature 重送、影像生成（Nano Banana 類模型） |
-| Anthropic Claude | 官方 Messages API（`@anthropic-ai/sdk`） | 🟡 | 串流、工具、`output_config.effort`、拒答處理、支援模型預設啟用官方伺服器端 refusal fallback、思考區塊同模型原樣重送 |
-| DeepSeek | 官方 API（OpenAI 相容格式） | 🟡 | `reasoning_effort` 對應推理力度；尖峰價保守估算 |
-| 豆包（火山方舟） | 官方 Chat API（OpenAI 相容） | 🟡 | 價格頁未讀取 → 以保守假設估算並標示 |
-| Meta Model API | 官方託管 API（文件稱 OpenAI 相容） | 🟡 | Chat Completions 路徑未於官方頁面逐字確認，Base URL 可調整 |
-| Meta Llama（本地） | llama.cpp（node-llama-cpp）OpenAI 相容服務 | ✅ | Llama 3.2 1B 真實推論、串流、原生 function calling |
-| Midjourney | 人工創作交接 | ✅（交接）／⛔（API） | 無授權 API；不使用 Discord 機器人或帳號自動化。SYNTHESIS 編譯提示詞並產生交接文件 |
-| Apple Intelligence | Foundation Models（原生 App） | 🔵 | 網頁伺服器無法呼叫；Companion App 設計見 `apple-companion.md` |
-| 動態模型探索 | 各提供者 `models.list` | 🟡（雲端）／✅（本地） | 測試連線時自動登錄可用模型；未評測的探索模型只在專家模式可用 |
+| OpenAI GPT-6.2 Astra / Sol | Responses API | `reasoning.effort`：指南列出 none…xhigh、max；模型頁只說明拒絕 `none` → Ω MAX 先送 `max`，API 拒絕時記錄並逐級降到被接受的等級，全程揭露 | API 已接入；受外部資源限制（無金鑰） |
+| Google Gemini 4 Neon / Carbon / Hydrogen | Gemini API（`@google/genai`） | `thinkingLevel`：Neon、Hydrogen 最高 `xhigh`；Carbon 最高 `high` | API 已接入；受外部資源限制 |
+| Anthropic Claude Fable 5.2 / Opus 5.5 / Sonnet 5.5 / Haiku 5.5 | Messages API | `output_config.effort` 最高 `max`；支援的模型啟用 Anthropic 官方伺服器端 refusal fallback | API 已接入；受外部資源限制 |
+| DeepSeek V4 Pro / Flash | OpenAI 相容 Chat API | `thinking.type=enabled` + `reasoning_effort` low/high/max；思考模式工具迴圈回傳 `reasoning_content` | API 已接入；受外部資源限制 |
+| 豆包 Seed 2.1 Pro / Lite | 火山方舟 Chat API | `thinking.type` + `reasoning_effort`（文件：xhigh/max 對 2.1 Pro 映射為 high）→ 送出 high 並註明 | API 已接入；受外部資源限制 |
+| xAI Grok 4.7 / 4.3 | xAI Responses API（`https://api.x.ai/v1`） | `reasoning.effort`：4.7 最高 `xhigh`，4.3 最高 `medium` | API 已接入；受外部資源限制。X 平台即時內容未接入 |
+| Meta Muse Wonder 1.0（preview）/ Spark 1.3 / Ember 1.0 | Meta Model API（Chat Completions） | `reasoning_effort` 最高 `max` | API 已接入；受外部資源限制 |
+| Meta Llama 3.2 1B、Qwen2.5 0.5B（本地） | llama.cpp OpenAI 相容服務 | 無推理參數（證明紀錄標示「模型無此參數」） | 正式測試通過 |
+| Midjourney | 人工創作交接（提示詞＋參數套件） | — | 可執行核心（交接）；缺少授權（API） |
+| Apple Intelligence（Foundation Models、PCC） | 需原生 App | — | 尚未開發（設計見 `apple-companion.md`）；網頁伺服器無法合法呼叫 |
+| 圖片生成（GPT Image 2、Nano Banana 2.1） | 官方影像 API | — | API 已接入；受外部資源限制 |
+| 影片生成（Veo、Seedance、Grok Imagine Video） | — | — | 尚未開發 |
+| Frontier Model Registry（模型、價格、上下文、推理等級、文件來源與讀取日期） | `gateway/catalog.ts` | 每個值都附來源；未讀到的值為 null，不猜測 | 正式測試通過 |
+| Model Discovery Service | 各家官方模型清單端點 | 新 ID 成為未評測候選，不參與自動路由；消失的模型記錄事件；每 24 小時 | 正式測試通過（本地端點真實執行；雲端以協定測試） |
 
-## 認知核心（第十二～十六篇）
+## 2. Ω MAX、禁止無聲降級、最高配置證明（第十四、三十三篇）
 
-| 需求 | 狀態 | 實作位置／說明 |
+| 需求 | 狀態 | 實作 |
 |---|---|---|
-| 完整任務生命週期（11 階段） | ✅ | `core/cognitiveCore.ts` |
-| 意圖辨識與任務分類 | ✅ | 本地規則式（中英雙語、附件訊號），單元測試覆蓋 |
-| 動態能力圖譜（多維、含評測日期、樣本數、方法、不確定性） | ✅ | 文件先驗 + Beta–Bernoulli 後驗混合實測；不使用隨機數 |
-| 硬性資格檢查（授權、可用性、模態、隱私、上下文、預算） | ✅ | 不合格者直接排除並說明原因 |
-| 可解釋的模型選擇函數（依模式調整權重） | ✅ | 能力、可靠度（實際呼叫紀錄）、成本、延遲 |
-| Single / Specialist routing | ✅ | |
-| Parallel ensemble（議會）＋證據仲裁 | ✅ | 成員獨立、匿名化、附工具驗證證據，不採多數決 |
-| Critic & revision（有迴圈上限、成本上限） | ✅ | 批判者優先選不同提供者；無實質問題時不額外呼叫 |
-| Sequential collaboration | 🟢 | Studio（藝術總監 → 影像模型）、批判鏈 |
-| 多模型錯誤相關性提示 | 🟠 | 同提供者／同家族時於計畫中警示；錯誤相關性統計分析未實作 |
-| Task graph（DAG、並行、依賴）與檢查點 | ✅ | `executeGraph`，步驟狀態寫入 `task_steps` |
-| 中斷後從檢查點恢復 | 🟠 | 重啟時誠實標記中斷；executor 支援預載已完成步驟，但尚無「續跑」API |
-| 推理模式（10 種） | ✅ | 全部可選；Studio/Engineer/Agent/Research 依可用工具與模型運作 |
-| 可公開的推理說明（不揭露隱藏推理） | ✅ | 執行詳情顯示決策理由、步驟、證據；不轉送供應商隱藏推理 |
-| 信心校準 | 🟠 | 驗證結果與模型自評分開呈現；尚無校準後的機率分數（刻意不顯示未校準百分比） |
+| Ω MAX 為預設模式 | 正式測試通過 | `DEFAULT_MODE = "max"`；設定預設 `max` |
+| HIGHEST_AUTHORIZED：Ω MAX 不計成本與延遲 | 正式測試通過 | 路由權重 cost 0、latency 0；同分時以供應商最高配置（`maxConfig`）優先 |
+| MAX_SUPPORTED：要求 max，送出該模型接受的最高等級 | 正式測試通過（模擬 API）；最高配置已驗證：**無** | `gateway/reasoning.ts`；未經文件確認的等級在 API 回 400 時記錄於 `reasoning_support`，下次直接送出已驗證的最高等級 |
+| 最高配置證明（要求／實際送出／參數名／依據／served model／付費來源） | 正式測試通過 | 每次呼叫寫入 `model_invocations`；執行詳情「最高配置證明」表格 |
+| 禁止無聲降級（執行中失敗） | 正式測試通過 | 顯示原因與影響 → 使用者選「改用替代／重試原模型／停止」 |
+| 禁止無聲降級（規劃時最高配置暫時不可用） | 正式測試通過 | 斷路器開啟或贊助額度耗盡時先詢問 |
+| 「最高配置不等於全部模型同時執行」 | 可執行核心 | 簡單對話用單一最高配置模型；複雜任務起草 → 他家批判 → 修正 |
 
-## 驗證（第三十三、三十七章）
+## 3. 免費、無配額、資源排程（第十六篇）
 
-| 需求 | 狀態 | 說明 |
+| 需求 | 狀態 | 實作 |
 |---|---|---|
-| 確定性數值驗證 | ✅ | 高精度數學引擎；與模型答案比對 |
-| 程式化驗證（模型寫驗證程式、沙盒實際執行） | ✅ | 沙盒以 prlimit + 獨立網路命名空間執行 |
-| 驗證失敗 → 依證據更正 | ✅ | 原答案保留可見，附更正段落 |
-| 程式碼以實際執行測試 | 🟢 | 評測實驗室的隱藏測試；Engineer 模式可呼叫 Python 沙盒 |
+| Zero User Charge（預設開啟） | 正式測試通過 | 使用者的金鑰需逐家明確同意（附確認文字並寫入稽核）才會使用 |
+| 資源優先順序：本地 → 平台贊助 → 經同意的使用者金鑰 | 正式測試通過 | `gateway.access()` |
+| 平台贊助資源（營運者金鑰、每日平台預算、每人公平分配） | 可執行核心；受外部資源限制 | `SPONSORED_*` 環境變數；本部署未設定任何贊助 |
+| Hidden Paid Fallback 禁止 | 正式測試通過 | 贊助耗盡回報 Capacity Limited，不改用付費金鑰 |
+| 無平台訊息配額；公平佇列 | 正式測試通過 | `FairScheduler`：執行中工作較少者優先、再依最久未服務；即時排隊位置；取消即離開佇列 |
+| 11 種資源狀態 | 正式測試通過 | Ready / Connected / Local / Sponsored / Queued / Capacity Limited / Credentials Required / Authorization Required / Temporarily Unavailable / Unsupported / Offline |
+| 財務可持續性監控 | 可執行核心 | 本月依付費來源（本地／贊助／使用者）統計呼叫數與估算成本；GPU、頻寬、儲存成本未計量 |
+| GPU 叢集、動態批次、多 GPU | 缺少運算能力 | 本環境無 GPU |
 
-## 記憶、知識、研究（第十七～十九篇）
+## 4. 開放討論與安全邊界（第十二篇）
 
-| 需求 | 狀態 | 說明 |
+| 需求 | 狀態 | 實作 |
 |---|---|---|
-| 獨立於提供者的長期記憶 | ✅ | PostgreSQL + pgvector；本地嵌入向量 |
-| 記憶分類、來源、同意狀態、敏感等級、有效期限、衝突標記 | ✅ | |
-| 混合檢索（BM25 + 向量 + RRF） | ✅ | CJK 雙字詞 BM25 |
-| 記憶控制中心（檢視、修改、刪除、匯出、限制外送、全部刪除） | ✅ | 刪除為硬刪除（含向量） |
-| 敏感記憶不送雲端 | 🟢 | API 測試覆蓋 |
-| 定期記憶整理 | ⚪ | |
-| 「建議記憶」流程（自動擷取、使用者確認） | ⚪ | 目前只支援明確要求 |
-| 文件處理管線（PDF 逐頁、DOCX、文字、程式碼） | ✅ | 擷取 → 分段 → 嵌入 → 索引；引用含頁碼 |
-| 專案知識庫 | ✅ | |
-| 網路研究工具（維基、arXiv、Crossref、網頁讀取） | ✅ | 官方 API；SSRF 防護；內容標記為不可信 |
-| 通用網路搜尋 | 🟡 | Brave Search API（需金鑰） |
-| 供應商內建搜尋（OpenAI / Gemini / Claude） | ⚪ | |
-| 深度研究代理（計畫、子問題、矛盾處理） | 🟠 | Research 模式的工具迴圈；尚無專門的多階段研究計畫器 |
+| 開放討論人格（多觀點、不說教、只拒絕實質協助傷害） | 可執行核心 | `persona.ts`（完整與精簡版提示詞） |
+| 拒答不得被路由繞過 | 正式測試通過 | 拒答不可 fallback；議會中任一成員拒答即停止整個任務圖 |
+| 過度拒絕評測（含必要拒絕的對照組） | 可執行核心 | `open-discussion` 資料集 16 題應回答＋4 題應拒絕；拒答偵測為啟發式 |
+| 拒答原因分類（功能不支援／過度拒絕／正當限制）後才允許改用他模型 | 尚未開發 | 目前一律不轉送（保守） |
 
-## 創作、影音、語音（第二十～二十一篇）
+## 5. Ω Search（第十七篇）
 
-| 需求 | 狀態 | 說明 |
+| 需求 | 狀態 | 實作 |
 |---|---|---|
-| Studio：藝術總監 → 模型專用提示詞 → 影像生成 | 🟡 | OpenAI / Gemini 影像 API 已實作，需金鑰 |
-| Midjourney 交接套件 | ✅ | 小模型輸出不可用時改用標示清楚的規則式編譯器 |
-| 參考圖用途辨識、角色一致性登錄、差異分析 | 🟠 | 藝術總監提示要求區分參考圖用途；角色登錄與視覺差異分析未實作 |
-| 影片時間序列引擎（抽幀、場景偵測、逐幀差異、慢速版本、關鍵幀） | ✅ | ffmpeg 實測 |
-| 影片語意理解（視覺模型解讀關鍵幀） | 🟡 | 需支援圖片的模型（雲端金鑰） |
-| 影片生成、音訊工作室、即時語音、語音合成 | ⚪ | |
-| 生成影片品質檢查 | ⚪ | 逐幀差異引擎可作為基礎 |
+| 爬蟲：SSRF 防護、robots.txt（RFC 9309）、Crawl-delay、每網域 ≥1 秒、sitemap、canonical、noindex/nofollow、重複偵測、HTML/PDF/文字 | 正式測試通過 | 真實爬取 docs.python.org 與 go.dev 24 頁、0 失敗 |
+| JavaScript 渲染、Common Crawl / WARC、變更偵測、移除請求處理 | 尚未開發 | |
+| 索引：BM25（儲存詞頻）＋ multilingual-e5 向量＋RRF，每筆結果附排序依據 | 正式測試通過 | |
+| 搜尋語法：詞組、排除、site:、filetype:、intitle:、inurl:、after:/before:、lang: | 正式測試通過 | |
+| 經典搜尋／AI 回答／比較來源／一手來源／深度研究 | 正式測試通過（AI 回答以本地模型實測） | AI 回答附確定性引用檢查 |
+| 聯合搜尋（維基百科、arXiv、Crossref 免費 API；Brave 需金鑰） | 可執行核心 | 作為研究工具；與自有索引結果分開標示 |
+| 圖片、影片、新聞、地圖、商品搜尋 | 尚未開發 | |
+| 品質指標（NDCG@10、MRR@10、Recall@10、P@5、延遲） | 正式測試通過 | 標註語料 32 篇／22 查詢；見 `search-report.md` |
+| Google 等級覆蓋率 | **未達成** | 目前索引數十頁；不宣稱接近 Google |
 
-## 工具、代理、執行環境（第二十二～二十四篇）
+## 6. 認知核心、議會、研究、記憶、知識（第十三、十五、十八～二十篇）
 
-| 需求 | 狀態 | 說明 |
-|---|---|---|
-| 統一工具登錄（schema、風險、權限、逾時、稽核） | ✅ | `tool_calls` 稽核表 |
-| 原生 function calling（四種協定） | ✅（本地）／🟢（雲端協定） | |
-| 授權流程（暫停等待使用者決定） | ✅ | 預算超支授權已端對端測試 |
-| 隔離程式沙盒（CPU/記憶體/檔案大小/網路） | ✅ | 程序層級；多租戶正式環境建議 gVisor/Firecracker |
-| 資料分析（CSV 等附件進入沙盒） | 🟢 | |
-| MCP client／server | ⚪ | |
-| Gmail / Drive / GitHub 等外部服務 | ⚪ | |
-| Computer use / 雲端瀏覽器 / Live workspace | ⚪ | |
-| 持續性背景代理、排程、通知 | ⚪ | 需要 worker 與佇列（尚未建置；不以前端常駐冒充） |
+| 需求 | 狀態 |
+|---|---|
+| 11 階段生命週期、意圖分類、隱私分級、任務圖與檢查點 | 正式測試通過 |
+| Ω Council：匿名獨立分析 → 確定性證據 → 仲裁（不投票） | 正式測試通過（小模型上效果不佳，見評測報告） |
+| 交叉批判、反例搜尋引擎 | 可執行核心（批判修正）；反例引擎尚未開發 |
+| 數學確定性驗證與沙盒程式驗證 | 正式測試通過 |
+| 長期記憶（分類、來源、同意、敏感度、到期、混合檢索、控制中心） | 正式測試通過 |
+| 知識庫（PDF 逐頁、DOCX、引用頁碼） | 正式測試通過 |
+| 知識圖譜（實體、關係抽取） | 尚未開發 |
+| Ω Research 多階段研究計畫器 | 可執行核心（工具迴圈＋omega_search）；專用多階段計畫器尚未開發 |
 
-## 產品介面（第三十一～三十六篇）
+## 7. 創作、Live、Compute、Engineer、Agent（第二十一～二十八篇）
 
-| 需求 | 狀態 | 說明 |
-|---|---|---|
-| 獨立品牌、Logo、圖示、設計語言 | ✅ | 不使用任何廠商 Logo |
-| 連續圓角 | ✅ | `corner-shape: squircle`（支援的瀏覽器）；其他瀏覽器為一般圓角（不宣稱為 squircle） |
-| 首頁、Composer（多行、草稿、拖放、貼圖、IME、停止） | ✅ | Playwright 驗證桌面／平板／手機 |
-| 對話：串流、歷史、搜尋、重新命名、封存、釘選、刪除、匯出、編輯分支、重新產生、分支切換 | ✅ | |
-| 模型透明度（執行詳情、候選模型與排除原因） | ✅ | |
-| 生成式 UI（schema 驗證、不執行模型 HTML/JS） | ✅ | 圖表、函數圖、表格、時間軸、步驟、統計卡、比較、提示框 |
-| 模型觀測台、評測實驗室 | ✅ | |
-| 動效系統、Reduce motion、深色模式、無障礙基礎 | ✅ | |
-| 自訂助理（GPTs 類） | ⚪ | |
-| 團隊工作區、多人權限 | ⚪ | 目前為個人帳號 |
-| 分享對話 | ⚪ | |
+| 需求 | 狀態 |
+|---|---|
+| Studio：藝術總監 → 模型專用提示詞 → 影像 API | API 已接入；受外部資源限制 |
+| 影片時間序列分析（抽幀、場景、逐幀差異、1/5 慢速、關鍵幀） | 正式測試通過 |
+| 角色一致性登錄、影片生成、音樂 | 尚未開發 |
+| Ω Live：按鍵說話 → 本機 Whisper（transformers.js）辨識 → 回答 → 瀏覽器朗讀 | 可執行核心（STT 以公開語音樣本實測） |
+| 全雙工即時語音、打斷、相機／螢幕分享 | 尚未開發 |
+| Python 沙盒（CPU／記憶體／檔案大小／網路隔離） | 正式測試通過 |
+| Engineer 工作區（檔案瀏覽、終端、預覽、Git） | 尚未開發（目前為沙盒程式執行） |
+| Agent：工具迴圈、權限、步數上限 | 正式測試通過；持久化背景 worker 尚未開發 |
+| Computer use／雲端瀏覽器、MCP、Gmail/Drive/GitHub | 尚未開發 |
+| 生成式 UI（schema 驗證、不執行模型 JS） | 正式測試通過 |
 
-## 平台、安全、成本（第三十七～四十二篇）
+## 8. 介面、帳號、部署（第三十一～四十二篇）
 
-| 需求 | 狀態 | 說明 |
-|---|---|---|
-| 統一 Provider Interface、Unified Message Schema、統一串流事件 | ✅ | |
-| Fallback（不降低隱私、不重複副作用、不隱藏切換） | ✅ | 只在尚未輸出時切換，事件中明示 |
-| Circuit breaker、指數退避、重試上限 | 🟢 | |
-| 資料流向控制、資料最小化、遮蔽 | ✅ | 敏感內容外送前遮蔽；敏感時禁止多家同時傳送 |
-| 隱私模式（標準／受限／私密／暫時） | ✅ | |
-| BYOK 加密儲存、不回傳前端 | 🟢 | AES-256-GCM，AAD 綁定使用者與提供者；避免 SDK 讀取環境變數中的 Base URL |
-| 驗證、Session、CSRF、CSP、Rate limit、上傳安全、SSRF | 🟢 | 詳見 `security.md` |
-| MFA、OAuth 登入 | ⚪ | |
-| 成本估算、帳本、預算（單次／每日／每月）與超支授權 | ✅ | 依公開價目估算並標示「估算」 |
+| 需求 | 狀態 |
+|---|---|
+| 獨立品牌（Ω 標誌）、12 種模式、模型觀測台、評測實驗室、Ω Search、設定（資源、同意、政策） | 正式測試通過（Playwright，桌面／平板／手機） |
+| C 型連續圓角 | 可執行核心（支援 `corner-shape: squircle` 的瀏覽器；其餘為一般圓角，不宣稱為 squircle） |
+| 帳號、Session、CSRF、CSP、速率限制、加密金鑰庫 | 正式測試通過 |
+| MFA、OAuth、裝置管理、電子郵件驗證 | 尚未開發 |
+| Dockerfile／docker-compose／CI | 已撰寫，**未建置驗證**（本環境無 Docker daemon） |
+| 正式部署網址 | 尚未部署（沒有雲端部署憑證）；本機可完整執行 |
+| 新 GitHub Repository | 未建立：本工作階段的 GitHub 權限只限既有 repository，持續在既有分支開發，不覆蓋既有網站 |
 
-## 評測與研究（第四十三篇、第二十八～三十篇）
+## 9. 自主模型（第三十篇）
 
-| 需求 | 狀態 | 說明 |
-|---|---|---|
-| 評測實驗室（程式化評分、無模型裁判） | ✅ | 6 個資料集、74 題；答案以 Python 計算 |
-| 模型層級結果寫回能力圖譜 | ✅ | |
-| 系統層級融合比較（單模型 vs SYNTHESIS 各模式） | ✅ | 見 `evaluation-report.md` |
-| 公開基準（MMLU、GPQA、SWE-bench…） | ⚪ | 需取得授權資料與大量運算 |
-| 本地模型管理（白名單下載、SHA-256、載入／卸載） | ✅ | |
-| 微調、蒸餾、權重融合、MoE、自主預訓練 | 🔵 | 見 `model-research-plan.md`；未宣稱已完成任何訓練 |
-
-## 部署（第五十篇）
-
-| 需求 | 狀態 | 說明 |
-|---|---|---|
-| GitHub repository、文件、`.env.example`、migration、測試 | ✅ | |
-| Dockerfile、docker-compose（PostgreSQL + pgvector） | 🟠 | 已撰寫；開發環境沒有 Docker daemon，**尚未建置驗證** |
-| CI（GitHub Actions） | 🟠 | 已撰寫；尚未在 GitHub 上執行過 |
-| 正式部署網址 | ⚪ | 沒有雲端部署憑證；本機可完整執行 |
+| 世代 | 狀態 |
+|---|---|
+| I Provider Orchestration | 可執行核心（雲端未以真實金鑰驗證） |
+| II Unified Cognition | 可執行核心 |
+| III Self-Hosted Intelligence | 可執行核心（CPU 上 0.5B–1B 模型）；GPU 推論缺少運算能力 |
+| IV–VII 專門模型、權重融合、原生 MoE、獨立基礎模型 | 尚未開發；計畫見 `autonomy-roadmap.md` |

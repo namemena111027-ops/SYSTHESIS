@@ -1796,3 +1796,22 @@ details.run[open] > summary .chev {
 .result-title { font-size: 17px; font-weight: 600; color: var(--accent); text-decoration: none; overflow-wrap: anywhere; }
 .result-title:hover { text-decoration: underline; }
 .result mark { background: var(--accent-soft); color: inherit; border-radius: 3px; padding: 0 1px; font-weight: 600; }
+
+/* ───────── Ω Live ───────── */
+.voice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 17px;
+  corner-shape: squircle;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.voice-btn.recording { background: var(--danger); border-color: var(--danger); color: #fff; }
+.voice-btn.recording svg { animation: voice-pulse 1.1s ease-in-out infinite; }
+@keyframes voice-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .voice-btn.recording svg { animation: none; } }

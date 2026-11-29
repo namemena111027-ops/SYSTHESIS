@@ -67,3 +67,18 @@ docs/                    文件與 ADR
 - 提供者失敗：可重試錯誤（429、5xx、網路）在**尚未輸出任何內容前**以指數退避重試；仍失敗且未輸出時，切換到下一個合格模型並發出 `model.failed(willFallback)`；已輸出部分內容時不切換，保留內容並回報錯誤。
 - 連續失敗觸發斷路器，30 秒內不再送請求給該提供者。
 - 伺服器重啟時，進行中的執行會被標記為 `interrupted`，不會假裝完成。
+
+## SYNTHESIS Ω 新增元件
+
+| 元件 | 位置 | 職責 |
+|---|---|---|
+| 推理等級解析與證明 | `gateway/reasoning.ts` | 依官方文件解析每個模型接受的最高等級；未確認等級由 API 實測並記錄於 `reasoning_support` |
+| 零收費存取判斷 | `gateway/gateway.ts` `access()` | 本地 → 贊助 → 經同意的使用者金鑰；產生 11 種資源狀態 |
+| 公平排程器 | `gateway/scheduler.ts` | 容量有限資源的公平佇列（執行中較少 → 最久未服務），排隊位置事件 |
+| 產品政策 | `policy/productPolicy.ts` | 每條政策與執行它的程式位置，於設定頁顯示 |
+| Ω Search | `search/`（robots、query、extract、index、crawler、evaluate）、`routes/search.ts` | 爬蟲、索引、排序、語法、評測 |
+| 模型探索 | `gateway/discovery.ts` | 官方模型清單比對、候選登錄、事件紀錄、每 24 小時 |
+| Ω Live | `media/speech.ts`、前端 `voice.ts` | 本機 Whisper 語音辨識、瀏覽器朗讀 |
+| 資料表（migration 002、003） | `model_invocations` 新欄位、`reasoning_support`、`search_*`、`crawl_jobs`、`model_discovery_events`、`search_evaluations` | |
+
+請求生命週期新增：規劃前以 `access()` 決定可用資源與不可用原因；Ω MAX 若最高配置僅暫時不可用則先詢問；每次模型呼叫先解析推理等級、經公平佇列取得資源、完成後寫入證明；任一步驟拒答即停止整個任務圖。

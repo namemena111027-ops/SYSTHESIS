@@ -42,6 +42,8 @@ export interface Config {
   /** Concurrent generations the shared local inference server is given (fair-queued across users). */
   localConcurrency: number;
   search: { userAgent: string; maxPagesPerJob: number };
+  /** Ω Live speech-to-text (local Whisper via transformers.js). */
+  stt: { enabled: boolean; model: string };
 }
 
 function loadMasterKey(env: Config["env"], dataDir: string): { key: Buffer; source: Config["masterKeySource"] } {
@@ -115,6 +117,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     publicOrigin: process.env.PUBLIC_ORIGIN ?? null,
     evalDatasetsDir: process.env.EVAL_DATASETS_DIR ?? path.join(REPO_ROOT, "evaluations", "datasets"),
     sponsored: sponsoredFromEnv(),
+    stt: { enabled: bool(process.env.STT_ENABLED, env !== "test"), model: process.env.STT_MODEL ?? "Xenova/whisper-base" },
     localConcurrency: Math.max(1, Number(process.env.LOCAL_CONCURRENCY ?? 2)),
     search: {
       // Identifies the crawler honestly so site owners can target it in robots.txt.

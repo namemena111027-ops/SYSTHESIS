@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { MODES, type AttachmentDTO, type ModeId } from "@synthesis/schemas";
 import { upload } from "../api";
 import { Icon, ModeIcon } from "../icons";
+import { toast } from "../state";
+import { Recorder, stopSpeaking } from "../voice";
 
 type Pending = { key: string; name: string; status: "uploading" | "ready" | "error"; dto?: AttachmentDTO; error?: string };
 
@@ -26,16 +28,22 @@ const store = {
 export function ModePicker({ mode, onChange }: { mode: ModeId; onChange: (m: ModeId) => void }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const [place, setPlace] = useState<{ up: boolean; max: number }>({ up: true, max: 480 });
+  const [place, setPlace] = useState<{ up: boolean; max: number; left: number }>({ up: true, max: 480, left: 0 });
   const ref = useRef<HTMLDivElement>(null);
   const toggle = () => {
     if (!open && ref.current) {
       // Open toward whichever side has more room; cap height to the space available.
       const r = ref.current.getBoundingClientRect();
-      const above = r.top - 16;
+      // The mobile top bar overlays the page: space above ends at its bottom edge, not at 0.
+      const bar = document.querySelector(".topbar")?.getBoundingClientRect();
+      const ceiling = bar && bar.height > 0 && getComputedStyle(document.querySelector(".topbar")!).display !== "none" ? bar.bottom : 0;
+      const above = r.top - ceiling - 16;
       const below = window.innerHeight - r.bottom - 16;
       const up = above >= Math.min(480, below) || above > below;
-      setPlace({ up, max: Math.max(220, Math.min(560, (up ? above : below) - 8)) });
+      // Keep the menu (300px, or narrower on tiny screens) inside the viewport horizontally.
+      const width = Math.min(300, window.innerWidth - 32);
+      const left = Math.min(0, window.innerWidth - 16 - width - r.left);
+      setPlace({ up, max: Math.max(220, Math.min(560, (up ? above : below) - 8)), left: Math.max(left, 16 - r.left) });
     }
     setOpen((o) => !o);
   };
@@ -71,7 +79,7 @@ export function ModePicker({ mode, onChange }: { mode: ModeId; onChange: (m: Mod
         <Icon.chevronDown size={14} />
       </button>
       {open && (
-        <div className="menu" role="listbox" aria-label="選擇工作模式" style={{ ...(place.up ? { bottom: "calc(100% + 8px)" } : { top: "calc(100% + 8px)", transformOrigin: "top left" }), left: 0, maxHeight: place.max }}>
+        <div className="menu" role="listbox" aria-label="選擇工作模式" style={{ ...(place.up ? { bottom: "calc(100% + 8px)" } : { top: "calc(100% + 8px)", transformOrigin: "top left" }), left: place.left, maxHeight: place.max, width: "min(300px, calc(100vw - 32px))" }}>
           {MODES.map((m, i) => (
             <button
               key={m.id}
@@ -230,6 +238,7 @@ export function Composer({
         </button>
         <ModePicker mode={mode} onChange={onModeChange} />
         <span className="spacer" />
+        {mode === "live" && !streaming && <VoiceButton onText={(t) => onSend(t, [])} />}
         {streaming ? (
           <button className="send-btn stop" type="button" aria-label="停止產生" title="停止產生" onClick={onStop}>
             <Icon.stop size={16} />
@@ -241,5 +250,54 @@ export function Composer({
         )}
       </div>
     </div>
+  );
+}
+
+/** Ω Live push-to-talk: record → transcribe on the server with local Whisper → send. */
+function VoiceButton({ onText }: { onText: (text: string) => void }) {
+  const [state, setState] = useState<"idle" | "recording" | "transcribing">("idle");
+  const rec = useRef<Recorder | null>(null);
+  useEffect(() => () => rec.current?.cancel(), []);
+  const toggle = async () => {
+    if (state === "recording") {
+      setState("transcribing");
+      try {
+        const blob = await rec.current!.stop();
+        const fd = new FormData();
+        fd.append("audio", blob, "speech.webm");
+        const res = await fetch("/api/live/transcribe", { method: "POST", body: fd, headers: { "x-synthesis-request": "1" }, credentials: "same-origin" });
+        const body = (await res.json()) as { text?: string; message?: string };
+        if (!res.ok) throw new Error(body.message ?? `HTTP ${res.status}`);
+        if (body.text?.trim()) onText(body.text.trim());
+        else toast("沒有辨識到語音", "error");
+      } catch (e) {
+        toast(`語音辨識失敗：${(e as Error).message}`, "error");
+      } finally {
+        setState("idle");
+      }
+      return;
+    }
+    try {
+      stopSpeaking();
+      rec.current = new Recorder();
+      await rec.current.start();
+      setState("recording");
+    } catch (e) {
+      toast(`無法使用麥克風：${(e as Error).message}`, "error");
+      setState("idle");
+    }
+  };
+  return (
+    <button
+      type="button"
+      className={`voice-btn ${state}`}
+      aria-label={state === "recording" ? "停止錄音並送出" : "按一下開始說話"}
+      title={state === "recording" ? "停止錄音並送出（語音在本伺服器以 Whisper 辨識，不傳給第三方）" : "按一下開始說話"}
+      disabled={state === "transcribing"}
+      onClick={() => void toggle()}
+    >
+      {state === "transcribing" ? <span className="spinner" /> : <Icon.wave size={18} />}
+      <span className="small">{state === "recording" ? "錄音中，按一下送出" : state === "transcribing" ? "辨識中" : "說話"}</span>
+    </button>
   );
 }

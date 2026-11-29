@@ -17,6 +17,7 @@ import { ProviderError, type GenerateChunk, type GenerateRequest, type ProviderC
 type Behaviour = (req: GenerateRequest) => AsyncGenerator<GenerateChunk>;
 const behaviours = new Map<string, Behaviour>();
 const calls: { providerId: string; model: string; system: string; lastUser: string }[] = [];
+const listed = new Map<string, string[]>();
 
 function fake(providerId: string): ProviderClient {
   return {
@@ -29,7 +30,7 @@ function fake(providerId: string): ProviderClient {
       yield* b(req);
     },
     async listModels() {
-      return [];
+      return (listed.get(providerId) ?? []).map((id) => ({ id }));
     },
   };
 }
@@ -370,5 +371,31 @@ describe("SYNTHESIS Ω policies", () => {
     const policy = (await (await api("GET", "/api/omega/policy")).json()) as { policy: { key: string; value: string }[] };
     expect(policy.policy.find((p) => p.key === "Silent Downgrade")?.value).toBe("DISABLED");
     await api("POST", "/api/omega/consent/xai", { consent: false });
+  });
+});
+
+describe("Model Discovery Service", () => {
+  it("records new model IDs as unevaluated candidates and reports catalogued models that disappeared", async () => {
+    listed.set("openai", ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-7-preview"]);
+    const outcomes = (await (await api("POST", "/api/models/discovery/run", {})).json()) as { providerId: string; ok: boolean; added: string[]; missing: string[] }[];
+    const o = outcomes.find((x) => x.providerId === "openai")!;
+    expect(o.ok).toBe(true);
+    expect(o.added).toEqual(["gpt-7-preview"]);
+    expect(o.missing).toContain("gpt-6-luna");
+    const events = (await (await api("GET", "/api/models/discovery")).json()) as { modelId: string; kind: string }[];
+    expect(events.some((e) => e.modelId === "gpt-7-preview" && e.kind === "added")).toBe(true);
+    // A discovered candidate is never routed to automatically.
+    behaviours.set("*", (req) => say(`answered by ${req.model}`));
+    const conv = await newConv();
+    const ev = await chat(conv, { content: "hi", mode: "adaptive" });
+    const plan = ev.find((e) => e.type === "plan.created") as Extract<StreamEvent, { type: "plan.created" }>;
+    const cand = plan.plan.candidates.find((c) => c.modelId === "gpt-7-preview");
+    expect(cand?.eligible).toBe(false);
+    expect(cand?.reasons.join("")).toContain("尚未評測");
+    // Running again does not duplicate events.
+    await api("POST", "/api/models/discovery/run", {});
+    const again = (await (await api("GET", "/api/models/discovery")).json()) as { modelId: string; kind: string }[];
+    expect(again.filter((e) => e.modelId === "gpt-7-preview").length).toBe(1);
+    listed.clear();
   });
 });

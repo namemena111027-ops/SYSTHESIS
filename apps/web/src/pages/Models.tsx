@@ -9,10 +9,10 @@ export const DIM_LABEL: Record<string, string> = {
   general: "通用", reasoning: "推理", math: "數學", coding: "程式", writing: "寫作", chinese: "中文", long_context: "長上下文",
   vision: "視覺", tool_use: "工具使用", instruction_following: "指令遵循", creativity: "創意",
 };
-const PROVIDER_NAME: Record<string, string> = { openai: "OpenAI", gemini: "Google Gemini", anthropic: "Anthropic Claude", deepseek: "DeepSeek", doubao: "豆包（火山方舟）", meta: "Meta Model API", local: "本地模型", midjourney: "Midjourney", apple: "Apple Intelligence" };
+const PROVIDER_NAME: Record<string, string> = { openai: "OpenAI", gemini: "Google Gemini", anthropic: "Anthropic Claude", deepseek: "DeepSeek", doubao: "豆包（火山方舟）", xai: "xAI Grok", meta: "Meta Model API", local: "本地模型", midjourney: "Midjourney", apple: "Apple Intelligence" };
 
 export function Models() {
-  const [tab, setTab] = useState<"models" | "local" | "tools">("models");
+  const [tab, setTab] = useState<"models" | "local" | "tools" | "discovery">("models");
   return (
     <div className="page">
       <div className="page-inner">
@@ -22,10 +22,12 @@ export function Models() {
           <button role="tab" aria-selected={tab === "models"} onClick={() => setTab("models")}>模型與能力圖譜</button>
           <button role="tab" aria-selected={tab === "local"} onClick={() => setTab("local")}>本地模型管理</button>
           <button role="tab" aria-selected={tab === "tools"} onClick={() => setTab("tools")}>工具登錄</button>
+          <button role="tab" aria-selected={tab === "discovery"} onClick={() => setTab("discovery")}>模型探索</button>
         </div>
         {tab === "models" && <ModelList />}
         {tab === "local" && <Local />}
         {tab === "tools" && <Tools />}
+        {tab === "discovery" && <Discovery />}
       </div>
     </div>
   );
@@ -188,6 +190,82 @@ function Tools() {
           {!t.available && t.unavailableReason && <div className="tiny">{t.unavailableReason}</div>}
         </div>
       ))}
+    </div>
+  );
+}
+
+interface DiscoveryEvent {
+  id: string;
+  providerId: string;
+  modelId: string;
+  kind: string;
+  detectedAt: string;
+}
+interface DiscoveryOutcome {
+  providerId: string;
+  ok: boolean;
+  listed: number;
+  added: string[];
+  missing: string[];
+  error?: string;
+}
+
+const KIND_LABEL: Record<string, string> = { added: "新發現（候選，尚未評測）", missing: "官方清單中未出現", reappeared: "重新出現" };
+
+function Discovery() {
+  const { data, reload } = useData<DiscoveryEvent[]>("/api/models/discovery");
+  const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState<DiscoveryOutcome[] | null>(null);
+  return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <div className="notice"><Icon.info size={18} /><div>透過各供應商官方的模型清單端點（免費呼叫）比對登錄表。新出現的模型 ID 只會成為「候選」：在評測實驗室實測前不參與自動路由，也不會因為名稱較新就被視為較強。每 24 小時自動檢查一次。</div></div>
+      <div className="row">
+        <button className="btn sm primary" disabled={busy} onClick={async () => {
+          setBusy(true);
+          try {
+            setLast(await api<DiscoveryOutcome[]>("/api/models/discovery/run", { body: {} }));
+            reload();
+          } catch (e) {
+            toast((e as Error).message, "error");
+          } finally {
+            setBusy(false);
+          }
+        }}>{busy ? "檢查中…" : "立即檢查"}</button>
+      </div>
+      {last && (
+        <div className="table-wrap">
+          <table className="data">
+            <thead><tr><th>提供者</th><th>結果</th><th className="r">清單模型數</th><th>新發現</th><th>未列出</th></tr></thead>
+            <tbody>
+              {last.map((o) => (
+                <tr key={o.providerId}>
+                  <td>{PROVIDER_NAME[o.providerId] ?? o.providerId}</td>
+                  <td className="tiny" style={{ whiteSpace: "normal", maxWidth: 260 }}>{o.ok ? "成功" : o.error}</td>
+                  <td className="r">{o.ok ? o.listed : "—"}</td>
+                  <td className="mono tiny">{o.added.join(", ") || "—"}</td>
+                  <td className="mono tiny">{o.missing.join(", ") || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="table-wrap">
+        <table className="data">
+          <thead><tr><th>時間</th><th>提供者</th><th>模型 ID</th><th>事件</th></tr></thead>
+          <tbody>
+            {data?.map((e) => (
+              <tr key={e.id}>
+                <td className="tiny">{new Date(e.detectedAt).toLocaleString()}</td>
+                <td>{PROVIDER_NAME[e.providerId] ?? e.providerId}</td>
+                <td className="mono tiny">{e.modelId}</td>
+                <td className="small">{KIND_LABEL[e.kind] ?? e.kind}</td>
+              </tr>
+            ))}
+            {!data?.length && <tr><td colSpan={4} className="muted">尚無探索紀錄</td></tr>}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
