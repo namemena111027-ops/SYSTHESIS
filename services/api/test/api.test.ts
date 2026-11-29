@@ -120,6 +120,9 @@ describe("auth & request protection", () => {
     const reg = await api("POST", "/api/auth/register", { email: "t@example.com", password: "a-very-long-password", displayName: "T" });
     expect(reg.status).toBe(200);
     expect((await api("GET", "/api/auth/me")).status).toBe(200);
+    const settings = (await (await api("GET", "/api/settings")).json()) as { defaultMode: string; billing: { zeroUserCharge: boolean } };
+    expect(settings.defaultMode).toBe("max");
+    expect(settings.billing.zeroUserCharge).toBe(true);
     const noCsrf = await fetch(`${base}/api/conversations`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: "{}" });
     expect(noCsrf.status).toBe(403);
     expect((await api("POST", "/api/auth/register", { email: "x@example.com", password: "short" })).status).toBe(400);

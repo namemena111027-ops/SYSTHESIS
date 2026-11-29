@@ -1,6 +1,6 @@
-# Apple Intelligence Companion（設計，未實作）
+# Apple Intelligence Companion（工程結構，未編譯）
 
-> 狀態：🔵 設計完成，未寫程式。開發環境沒有 macOS/Xcode，也無法在支援 Apple Intelligence 的裝置上測試；為避免交付無法編譯驗證的程式碼，本版本只提供設計。官方文件頁在本次開發時只讀取到標題，以下平台細節需以 Apple 最新文件為準。
+> 狀態：`apps/apple-companion/` 已建立 Swift Package 工程結構（Foundation Models 封裝、隱私路由、伺服器串流客戶端、SwiftUI 畫面、測試），但開發環境沒有 macOS／Xcode／Swift 工具鏈，**尚未編譯、尚未在任何裝置上執行**，不視為完成。以下平台細節需以 Apple 最新文件為準。
 
 ## 為什麼需要原生 App
 

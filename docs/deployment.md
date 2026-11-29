@@ -43,6 +43,18 @@ NODE_ENV=production SYNTHESIS_MASTER_KEY=... DATABASE_URL=postgres://... \
 
 見 `.env.example`。重點：`SYNTHESIS_MASTER_KEY`（正式環境必填；更換後既有 API 金鑰無法解密，需重新輸入）、`DATABASE_URL`、`PUBLIC_ORIGIN`、`COOKIE_SECURE`、`ALLOW_REGISTRATION`、`LOCAL_INFERENCE_URL`、`LOCAL_INFERENCE_TOKEN`、`SANDBOX_NETWORK_ISOLATION`、`EMBEDDINGS_ENABLED`。
 
+### SYNTHESIS Ω 的資源設定
+
+| 變數 | 作用 |
+|---|---|
+| `SPONSORED_<PROVIDER>_API_KEY` | 營運者提供、由營運者付費的官方金鑰（OPENAI、ANTHROPIC、GEMINI、DEEPSEEK、DOUBAO、XAI、META）。使用者用它們不被收費 |
+| `SPONSORED_DAILY_USD` | 平台每日贊助預算；0（預設）＝停用贊助資源 |
+| `SPONSORED_PER_USER_DAILY_USD` | 每位使用者每日公平分配（預設為總預算的 1/20） |
+| `SPONSORED_CONCURRENCY`、`LOCAL_CONCURRENCY` | 共享資源的同時執行數；超出時進入公平佇列並顯示排隊位置 |
+| `SEARCH_USER_AGENT` | 爬蟲身分；正式部署請加上可聯絡的網址 |
+| `SEARCH_MAX_PAGES_PER_JOB` | 每個爬取工作的頁數上限 |
+| `STT_ENABLED`、`STT_MODEL` | Ω Live 本機語音辨識（預設 Xenova/whisper-base，首次使用時下載） |
+
 ## 部署後驗證清單
 
 - [ ] `GET /api/health`：`database`、`embeddings`、`localInference`、`sandbox.available` 符合預期
@@ -51,10 +63,13 @@ NODE_ENV=production SYNTHESIS_MASTER_KEY=... DATABASE_URL=postgres://... \
 - [ ] 送出訊息，執行詳情顯示實際模型與成本
 - [ ] 私密模式只使用本地模型
 - [ ] 評測實驗室跑一個小資料集（例如 `--limit 5`）
+- [ ] 設定 → 模型與資源：各提供者顯示正確的資源狀態（Local／Sponsored／Authorization Required…）
+- [ ] Ω MAX 回答的執行詳情有「最高配置證明」（要求 max、實際送出的等級、付費來源）
+- [ ] Ω Search：爬取一個允許的網站，查詢有結果；「重新評測」產生 NDCG 等指標
 
 ## 成本
 
-SYNTHESIS 本身不收費；成本來自你連接的提供者（依其官方價目計費）與你的基礎設施。
+SYNTHESIS Ω 不向使用者收費、不設訊息配額。成本來自營運者的基礎設施、營運者提供的贊助額度，以及使用者**明確同意**後以自己金鑰產生的費用。詳見 `free-and-resources.md`。
 
 | 項目 | 估算方式 |
 |---|---|

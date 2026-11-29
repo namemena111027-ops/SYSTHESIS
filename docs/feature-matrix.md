@@ -26,7 +26,7 @@
 | Meta Muse Wonder 1.0（preview）/ Spark 1.3 / Ember 1.0 | Meta Model API（Chat Completions） | `reasoning_effort` 最高 `max` | API 已接入；受外部資源限制 |
 | Meta Llama 3.2 1B、Qwen2.5 0.5B（本地） | llama.cpp OpenAI 相容服務 | 無推理參數（證明紀錄標示「模型無此參數」） | 正式測試通過 |
 | Midjourney | 人工創作交接（提示詞＋參數套件） | — | 可執行核心（交接）；缺少授權（API） |
-| Apple Intelligence（Foundation Models、PCC） | 需原生 App | — | 尚未開發（設計見 `apple-companion.md`）；網頁伺服器無法合法呼叫 |
+| Apple Intelligence（Foundation Models、PCC） | 原生 Companion（`apps/apple-companion`，Swift Package） | Foundation Models 無推理等級參數 | UI 原型等級的工程結構：**未編譯、未在裝置上測試**（無 macOS/Xcode）；網頁伺服器無法合法呼叫；PCC 不提供第三方任意呼叫 |
 | 圖片生成（GPT Image 2、Nano Banana 2.1） | 官方影像 API | — | API 已接入；受外部資源限制 |
 | 影片生成（Veo、Seedance、Grok Imagine Video） | — | — | 尚未開發 |
 | Frontier Model Registry（模型、價格、上下文、推理等級、文件來源與讀取日期） | `gateway/catalog.ts` | 每個值都附來源；未讀到的值為 null，不猜測 | 正式測試通過 |

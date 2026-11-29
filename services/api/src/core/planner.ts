@@ -108,6 +108,8 @@ export function makePlan(input: PlanInput): PlanOutput {
       strategy = "parallel_ensemble";
       reasons.push(`議會模式：${Math.min(3, eligible.length)} 個模型先獨立分析，再由仲裁步驟依證據整合（不採多數決）。`);
       if (distinct < 2) reasons.push("注意：可用模型都來自同一提供者／同類訓練來源，錯誤可能高度相關。");
+      if (eligible.slice(0, 3).every((r) => r.model.localSize === "0.5b" || r.model.localSize === "1b"))
+        reasons.push("注意：議會成員都是 ≤1B 本地模型；實測在邏輯題上議會沒有比單一模型更好（評測報告），結果僅供參考。");
     } else {
       strategy = "critic_revision";
       reasons.push("議會模式至少需要兩個可用模型；目前只有一個，改為自我批判與修正。");
@@ -115,6 +117,11 @@ export function makePlan(input: PlanInput): PlanOutput {
   } else if (mode === "max" && profile.complexity < 0.3 && profile.primaryType === "chat") {
     strategy = "single";
     reasons.push("Ω MAX：簡單對話，由最高配置的單一模型以最高推理等級直接回答（不需要批判修正）。");
+  } else if (mode === "max" && pool.filter((r) => r !== top).every((r) => r.model.localSize === "0.5b" || r.model.localSize === "1b")) {
+    // Evidence (docs/evaluation-report.md §2): a ≤1B critic added no accuracy (Ω MAX 14/20 vs
+    // single 14/20 on math) at ~3× latency. Collaborate only when it brings measured gains.
+    strategy = "single";
+    reasons.push("Ω MAX：目前可用的其他模型都是 ≤1B 本地模型，實測加入它們批判沒有提升正確率（評測報告），因此只用最高配置的單一模型，數學再以確定性計算驗證。");
   } else if (mode === "max" || (mode === "adaptive" && profile.complexity >= 0.55 && ["math", "coding", "analysis", "research"].includes(profile.primaryType))) {
     strategy = "critic_revision";
     reasons.push(mode === "max" ? "Ω MAX：最高配置模型起草 → 另一家旗艦模型獨立批判 → 修正定稿。" : `任務較複雜（${profile.complexity}）：自動啟用草稿 → 獨立批判 → 修正。`);
