@@ -13,6 +13,10 @@
 
 GitHub Pages 之類的靜態主機**不能**單獨承載 SYNTHESIS：它需要後端、資料庫、SSE 與（選用的）推論服務。GitHub 上提供的是**原始碼、自動測試、經過開機測試的容器映像（GitHub Container Registry）與版本發布**；實際執行需要一台主機（VPS、雲端 VM 或自己的電腦）。
 
+## 在 GitHub Codespaces 直接執行（最快取得可用連結）
+
+開啟 <https://codespaces.new/namemena111027-ops/SYSTHESIS?quickstart=1>：`.devcontainer/setup.sh` 安裝相依套件、建立程式沙盒、下載白名單本地模型並驗證 SHA-256、建置網頁；`.devcontainer/start.sh` 啟動本地推論與 SYNTHESIS Ω，並自動在瀏覽器開啟 8787 埠。這兩個腳本已在全新 clone 中實際執行驗證（模型驗證、服務啟動、新帳號預設 Ω MAX 與零收費、首次對話完成）；**Codespaces 雲端環境本身尚未實際開啟測試**。轉發網址預設只有你能開；repository 為私有時，只有有權限的帳號能建立 Codespace。
+
 ## 從 GitHub 發布的映像部署（建議）
 
 每個版本標籤（例如 `v0.2.0`）會由 `.github/workflows/release.yml` 自動：執行完整測試 → 建置映像 → **以正式模式啟動映像並測試**（健康檢查、`/search` 深層連結、註冊、Ω 政策、預設 Ω MAX）→ 通過後才推送到 `ghcr.io/namemena111027-ops/systhesis` 並建立 GitHub Release。

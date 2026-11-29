@@ -6,6 +6,8 @@
 
 *English: SYNTHESIS Ω is a multi-model orchestration system, not a foundation model. Ω MAX requests each model's highest documented reasoning level and records what was actually submitted; it never switches models silently. Zero User Charge is on by default (local → operator-sponsored → user key only with explicit per-provider consent), there are no message quotas (a fair queue schedules shared capacity), refusals are never re-routed to another vendor, and Ω Search is a small, robots.txt-respecting independent search engine with measured ranking quality.*
 
+**直接使用：** [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/namemena111027-ops/SYSTHESIS?quickstart=1) — 在你的 GitHub 帳號下建立雲端環境，自動安裝、下載兩個本地模型（SHA-256 驗證）並開啟可用的 SYNTHESIS Ω（首次約需數分鐘；使用你帳號的 Codespaces 額度，用完請停止）。說明見 [.devcontainer/README.md](.devcontainer/README.md)。
+
 ---
 
 ## 這一版做到什麼（皆在本環境實際執行）

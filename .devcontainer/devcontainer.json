@@ -1,0 +1,14 @@
+{
+  // SYNTHESIS Ω in GitHub Codespaces: one link → installed, local models downloaded, app open on port 8787.
+  "name": "SYNTHESIS Ω",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "hostRequirements": { "cpus": 4, "memory": "8gb", "storage": "32gb" },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "forwardPorts": [8787],
+  "portsAttributes": {
+    "8787": { "label": "SYNTHESIS Ω", "onAutoForward": "openBrowser" },
+    "8088": { "label": "local inference (internal)", "onAutoForward": "ignore" }
+  },
+  "customizations": { "codespaces": { "openFiles": [".devcontainer/README.md"] } }
+}
