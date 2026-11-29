@@ -11,12 +11,14 @@ const loaders = {
   models: () => import("./pages/Models"),
   evals: () => import("./pages/Evals"),
   projects: () => import("./pages/Projects"),
+  search: () => import("./pages/Search"),
 };
 const Settings = lazy(() => loaders.settings().then((m) => ({ default: m.Settings })));
 const Memory = lazy(() => loaders.memory().then((m) => ({ default: m.Memory })));
 const Models = lazy(() => loaders.models().then((m) => ({ default: m.Models })));
 const Evals = lazy(() => loaders.evals().then((m) => ({ default: m.Evals })));
 const Projects = lazy(() => loaders.projects().then((m) => ({ default: m.Projects })));
+const Search = lazy(() => loaders.search().then((m) => ({ default: m.Search })));
 
 /** Frame-by-frame review showed a blank page flash on first navigation: prefetch page chunks when idle. */
 function usePrefetchPages(enabled: boolean) {
@@ -67,6 +69,7 @@ function Routes() {
   let page;
   if (path === "/" || conv) page = <Chat key={conv ?? "home"} conversationId={conv} />;
   else if (path.startsWith("/settings")) page = <Settings />;
+  else if (path.startsWith("/search")) page = <Search />;
   else if (path.startsWith("/memory")) page = <Memory />;
   else if (path.startsWith("/models")) page = <Models />;
   else if (path.startsWith("/evals")) page = <Evals />;

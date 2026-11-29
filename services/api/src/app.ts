@@ -17,6 +17,8 @@ import { CognitiveCore } from "./core/cognitiveCore.js";
 import { Router } from "./core/router.js";
 import { ApprovalBroker } from "./core/run.js";
 import { EvalService } from "./evaluation/service.js";
+import { Crawler } from "./search/crawler.js";
+import { SearchIndex } from "./search/index.js";
 
 export interface App {
   config: Config;
@@ -36,6 +38,8 @@ export interface App {
   core: CognitiveCore;
   evals: EvalService;
   reasoning: ReasoningLedger;
+  search: SearchIndex;
+  crawler: Crawler;
 }
 
 export async function createApp(config: Config, opts: { db?: Db; clientOverride?: (userId: string, providerId: string) => Promise<ProviderClient | null> } = {}): Promise<App> {
@@ -58,7 +62,11 @@ export async function createApp(config: Config, opts: { db?: Db; clientOverride?
   const artifacts = new ArtifactStore(db, config.dataDir);
   const approvals = new ApprovalBroker(db);
   const reasoning = new ReasoningLedger(db);
-  const core = new CognitiveCore({ db, config, gateway, router, vault, conversations, settings, memory, files, artifacts, approvals, reasoning });
+  const search = new SearchIndex(db, embedder);
+  const crawler = new Crawler(db, search, { userAgent: config.search.userAgent, maxPagesPerJob: config.search.maxPagesPerJob });
+  // Crawl jobs interrupted by a restart are marked honestly rather than left "running".
+  await db.query(`UPDATE crawl_jobs SET status='interrupted', completed_at=now() WHERE status IN ('queued','running')`);
+  const core = new CognitiveCore({ db, config, gateway, router, vault, conversations, settings, memory, files, artifacts, approvals, reasoning, search });
   const evals = new EvalService(db, gateway, registry, config.evalDatasetsDir, { ...config.sandbox, rootDir: path.join(config.dataDir, "sandbox") });
-  return { config, db, auth: new AuthService(db), vault, registry, gateway, router, embedder, memory, files, conversations, settings, artifacts, approvals, core, evals, reasoning };
+  return { config, db, auth: new AuthService(db), vault, registry, gateway, router, embedder, memory, files, conversations, settings, artifacts, approvals, core, evals, reasoning, search, crawler };
 }

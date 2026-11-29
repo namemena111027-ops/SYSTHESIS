@@ -181,6 +181,8 @@ export const SendMessageBody = z.object({
   parentId: z.string().nullable().optional(),
   /** Regenerate: reuse the existing user message `parentId` instead of creating a new one. */
   regenerate: z.boolean().default(false),
+  /** Ground the answer in Ω Search's own index (AI Answer view of the search page). */
+  grounding: z.enum(["omega_search"]).optional(),
   manual: z
     .object({
       providerId: z.string().optional(),

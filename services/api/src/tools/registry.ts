@@ -20,6 +20,8 @@ export interface ToolContext {
   inputFiles: { name: string; path: string }[];
   searchKnowledge?: (query: string, k: number) => Promise<{ label: string; text: string; citation: Citation }[]>;
   searchMemory?: (query: string, k: number) => Promise<{ id: string; type: string; content: string }[]>;
+  /** Ω Search over the platform's own index (local database; no external request). */
+  searchIndex?: (query: string, k: number) => Promise<{ title: string; url: string; snippet: string; host: string; publishedAt: string | null; fetchedAt: string }[]>;
 }
 
 export interface ToolArtifact {
@@ -43,7 +45,7 @@ export interface ToolDefinition {
   parameters: Record<string, unknown>;
   risk: ToolRisk;
   requiresApproval: boolean;
-  available(ctx: Pick<ToolContext, "localOnly" | "vault" | "userId" | "searchKnowledge"> & { config?: Config }): Promise<{ ok: boolean; reason?: string }>;
+  available(ctx: Pick<ToolContext, "localOnly" | "vault" | "userId" | "searchKnowledge" | "searchIndex"> & { config?: Config }): Promise<{ ok: boolean; reason?: string }>;
   run(args: Record<string, unknown>, ctx: ToolContext): Promise<ToolResult>;
 }
 
@@ -340,6 +342,26 @@ export const TOOLS: ToolDefinition[] = [
     },
   },
   {
+    name: "omega_search",
+    title: "Ω Search 索引搜尋",
+    description:
+      "Search SYNTHESIS Ω Search's own crawled web index (BM25 + semantic hybrid ranking). Supports operators: \"phrase\", -exclude, site:, filetype:, intitle:, inurl:, after:, before:, lang:. Returns titles, URLs, snippets and fetch dates. The index is small and only contains pages that were crawled; say so when nothing relevant is found.",
+    parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
+    risk: "read_only",
+    requiresApproval: false,
+    available: async (ctx) => (ctx.searchIndex ? { ok: true } : { ok: false, reason: "Ω Search 索引未啟用" }),
+    async run(args, ctx) {
+      const hits = (await ctx.searchIndex?.(str(args, "query", 500), 8)) ?? [];
+      return {
+        content: hits.length
+          ? hits.map((h, i) => UNTRUSTED(`omega-search ${i + 1}`, `${h.title}\n${h.url}\n(fetched ${h.fetchedAt.slice(0, 10)}${h.publishedAt ? `, published ${h.publishedAt.slice(0, 10)}` : ""})\n${h.snippet}`)).join("\n\n")
+          : "no indexed pages matched (the Ω Search index only contains crawled pages)",
+        summary: `${hits.length} 筆索引結果`,
+        citations: hits.map((h) => ({ id: h.url, title: `${h.title}（${h.host}）`, url: h.url, snippet: h.snippet, sourceType: "web" as const, retrievedAt: h.fetchedAt })),
+      };
+    },
+  },
+  {
     name: "memory_search",
     title: "記憶搜尋",
     description: "Search SYNTHESIS long-term memory about the user (preferences, facts they asked to remember).",
@@ -364,8 +386,8 @@ export function toSpec(t: ToolDefinition): ToolSpec {
 
 /** Default tool sets per mode (further filtered by availability and privacy). */
 export const MODE_TOOLS: Record<string, string[]> = {
-  research: ["web_search", "wikipedia_search", "arxiv_search", "crossref_search", "web_fetch", "knowledge_search", "calculator", "current_time"],
+  research: ["omega_search", "web_search", "wikipedia_search", "arxiv_search", "crossref_search", "web_fetch", "knowledge_search", "calculator", "current_time"],
   engineer: ["run_python", "calculator", "web_fetch", "knowledge_search", "current_time"],
-  agent: ["run_python", "calculator", "web_search", "web_fetch", "wikipedia_search", "get_weather", "exchange_rate", "knowledge_search", "memory_search", "current_time"],
-  current_info: ["get_weather", "exchange_rate", "web_search", "web_fetch", "wikipedia_search", "current_time", "calculator"],
+  agent: ["run_python", "calculator", "omega_search", "web_search", "web_fetch", "wikipedia_search", "get_weather", "exchange_rate", "knowledge_search", "memory_search", "current_time"],
+  current_info: ["get_weather", "exchange_rate", "omega_search", "web_search", "web_fetch", "wikipedia_search", "current_time", "calculator"],
 };

@@ -5,6 +5,7 @@ import { Icon, Mark } from "../icons";
 import { toast, useApp } from "../state";
 
 const NAV = [
+  { to: "/search", label: "Ω Search", icon: Icon.search },
   { to: "/projects", label: "專案與知識庫", icon: Icon.folder },
   { to: "/memory", label: "記憶", icon: Icon.memory },
   { to: "/models", label: "模型觀測台", icon: Icon.gauge },

@@ -11,6 +11,7 @@ import type { App } from "./app.js";
 import { SESSION_COOKIE, SESSION_TTL_DAYS, type SessionUser } from "./auth/auth.js";
 import { HttpError } from "./lib/util.js";
 import { registerApiRoutes } from "./routes/api.js";
+import { searchRoutes } from "./routes/search.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -74,6 +75,7 @@ export async function buildServer(app: App): Promise<FastifyInstance> {
   });
 
   await registerApiRoutes(f, app);
+  searchRoutes(f, app);
 
   if (app.config.webDist && existsSync(path.join(app.config.webDist, "index.html"))) {
     // Files are resolved per request (wildcard), so a rebuilt bundle with new hashed names is served without a restart.

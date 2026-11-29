@@ -277,7 +277,7 @@ export function RunDetails({ run, live }: { run: RunRecord; live?: boolean }) {
                 <div key={i} className={`notice ${v.verdict === "pass" ? "ok" : v.verdict === "fail" ? "danger" : ""}`}>
                   {v.verdict === "pass" ? <Icon.checkCircle size={16} /> : v.verdict === "fail" ? <Icon.xCircle size={16} /> : <Icon.info size={16} />}
                   <div>
-                    <div className="small"><strong>{v.method === "deterministic_arithmetic" ? "確定性計算" : v.method === "sandbox_program" ? "沙盒程式驗證" : v.method}</strong>：{v.verdict === "pass" ? "通過" : v.verdict === "fail" ? "未通過" : "無定論"}</div>
+                    <div className="small"><strong>{v.method === "deterministic_arithmetic" ? "確定性計算" : v.method === "sandbox_program" ? "沙盒程式驗證" : v.method === "citation_check" ? "引用檢查" : v.method}</strong>：{v.verdict === "pass" ? "通過" : v.verdict === "fail" ? "未通過" : "無定論"}</div>
                     <div className="tiny">{v.summary}</div>
                   </div>
                 </div>

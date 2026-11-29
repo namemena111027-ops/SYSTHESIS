@@ -1,0 +1,22 @@
+{"id": "q01", "query": "how do plants turn sunlight into energy", "qrels": {"photosynthesis-en": 3, "photosynthesis-zh": 2, "respiration-en": 1}}
+{"id": "q02", "query": "光合作用 葉綠體", "qrels": {"photosynthesis-zh": 3, "photosynthesis-en": 2}}
+{"id": "q03", "query": "TCP congestion window slow start", "qrels": {"tcp-en": 3, "tcp-zh": 2}}
+{"id": "q04", "query": "高鐵 臺北 左營", "qrels": {"thsr-zh": 3, "shinkansen-en": 1}}
+{"id": "q05", "query": "python list comprehension syntax", "qrels": {"python-listcomp-en": 3, "python-generator-zh": 1}}
+{"id": "q06", "query": "Python snake habitat", "qrels": {"python-snake-en": 3}}
+{"id": "q07", "query": "Hawking radiation", "qrels": {"blackhole-en": 3, "blackhole-zh": 2}}
+{"id": "q08", "query": "mRNA 疫苗 原理", "qrels": {"vaccine-zh": 3, "vaccine-mrna-en": 2}}
+{"id": "q09", "query": "珍珠奶茶 起源", "qrels": {"bubbletea-zh": 3}}
+{"id": "q10", "query": "why does Taiwan have so many earthquakes", "qrels": {"taiwan-quake-zh": 3, "tectonics-en": 2}}
+{"id": "q11", "query": "robots.txt crawl-delay directive", "qrels": {"robots-en": 3}}
+{"id": "q12", "query": "BM25 term frequency saturation", "qrels": {"bm25-en": 3, "dense-zh": 1}}
+{"id": "q13", "query": "dense retrieval embeddings semantic search", "qrels": {"dense-zh": 3, "bm25-en": 1}}
+{"id": "q14", "query": "Song dynasty landscape painting", "qrels": {"songpainting-zh": 3, "renaissance-en": 1}}
+{"id": "q15", "query": "greenhouse gases global warming", "qrels": {"climate-en": 3, "carbon-zh": 2}}
+{"id": "q16", "query": "水餃 做法", "qrels": {"dumpling-zh": 3, "pasta-en": 1}}
+{"id": "q17", "query": "apple nutrition fiber vitamin", "qrels": {"apple-fruit-en": 3}}
+{"id": "q18", "query": "Java programming language JVM", "qrels": {"java-lang-en": 3}}
+{"id": "q19", "query": "新幹線 速度", "qrels": {"shinkansen-en": 3, "thsr-zh": 2}}
+{"id": "q20", "query": "can scientists predict earthquakes", "qrels": {"tectonics-en": 3, "taiwan-quake-zh": 3}}
+{"id": "q21", "query": "site:fixture.example 黑洞", "qrels": {"blackhole-zh": 3, "blackhole-en": 2}}
+{"id": "q22", "query": "\"slow start\" -udp", "qrels": {"tcp-en": 3, "tcp-zh": 1}}

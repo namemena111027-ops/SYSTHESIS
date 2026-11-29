@@ -49,13 +49,14 @@ const MAX_ATTEMPTS = 3;
  * Provider-specific reasoning parameters for OpenAI-compatible Chat APIs.
  * DeepSeek (api-docs.deepseek.com/guides/thinking_mode): thinking.type + reasoning_effort
  * low/high/max (the documented mapping folds medium→high and xhigh→high).
- * Ark/Doubao: thinking.type + reasoning_effort (levels per model unconfirmed; the
- * reasoning ledger records what the API accepts).
+ * Ark/Doubao (深度思考 guide): thinking.type + reasoning_effort (xhigh/max map to high on 2-1 Pro).
  */
 function reasoningBody(providerId: string): ((r: GenerateRequest) => Record<string, unknown>) | undefined {
   if (providerId === "deepseek")
     return (r) => (r.effort ? { thinking: { type: "enabled" }, reasoning_effort: r.effort === "max" ? "max" : r.effort === "low" ? "low" : "high" } : {});
   if (providerId === "doubao") return (r) => (r.effort ? { thinking: { type: "enabled" }, reasoning_effort: r.effort } : {});
+  // Meta Model API (dev.meta.ai/docs/reasoning): reasoning_effort minimal…max on Chat Completions.
+  if (providerId === "meta") return (r) => (r.effort ? { reasoning_effort: r.effort } : {});
   return undefined;
 }
 

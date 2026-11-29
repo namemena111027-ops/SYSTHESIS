@@ -103,6 +103,20 @@ export function Chat({ conversationId: routeId }: { conversationId: string | nul
     }
   };
 
+  // Hand-off from Ω Search ("深度研究 →"): send the query once the new conversation has loaded.
+  useEffect(() => {
+    if (!convId || !detail || detail.id !== convId || detail.messages.length || streaming) return;
+    let text: string | null = null;
+    try {
+      text = sessionStorage.getItem(`autosend:${convId}`);
+      if (text) sessionStorage.removeItem(`autosend:${convId}`);
+    } catch {
+      text = null;
+    }
+    if (text) void run({ content: text }, { text, attachments: [] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail]);
+
   const stop = () => {
     const rid = live?.requestId;
     abortRef.current?.abort();

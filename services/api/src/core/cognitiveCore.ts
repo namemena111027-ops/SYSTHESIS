@@ -19,6 +19,7 @@ import { getTool, MODE_TOOLS, TOOLS, type ToolContext } from "../tools/registry.
 import { analyzeVideo, reportMarkdown, type VideoReport } from "../media/video.js";
 import type { ArtifactStore } from "./artifacts.js";
 import type { ReasoningLedger } from "../gateway/reasoning.js";
+import type { SearchIndex } from "../search/index.js";
 import { callWithFallback, describeDifference, DowngradeDeclinedError, RefusalError, type CallEnv } from "./call.js";
 import { profileTask, type AttachmentSignal } from "./intent.js";
 import { resolveLocale } from "./localization.js";
@@ -43,6 +44,7 @@ export interface CoreDeps {
   artifacts: ArtifactStore;
   approvals: ApprovalBroker;
   reasoning: ReasoningLedger;
+  search: SearchIndex;
 }
 
 const INLINE_DOC_TOKENS = 6000;
@@ -238,6 +240,20 @@ export class CognitiveCore {
         }
       }
     }
+    // Ω Search "AI Answer": ground the answer in the platform's own index results.
+    let groundingNote = "";
+    if (x.body.grounding === "omega_search" && userText.trim()) {
+      run.emit({ type: "task.started", taskId: "omega_search", label: "Ω Search 檢索" });
+      const sr = await d.search.search(userText, { limit: 6 });
+      sr.results.forEach((r, i) => {
+        documents.push({ label: `網頁 ${i + 1}：${r.title}（${r.host}，擷取於 ${r.fetchedAt.slice(0, 10)}${r.publishedAt ? `，發布於 ${r.publishedAt.slice(0, 10)}` : ""}）`, text: `${r.url}\n${r.snippet}` });
+        citations.push({ id: r.url, title: `${r.title}（${r.host}）`, url: r.url, snippet: r.snippet, sourceType: "web", retrievedAt: r.fetchedAt });
+      });
+      run.emit({ type: "task.completed", taskId: "omega_search", status: "succeeded", detail: `Ω Search：索引 ${sr.index.documents} 頁，取用 ${sr.results.length} 筆（${sr.latencyMs} ms）` });
+      groundingNote = sr.results.length
+        ? "Answer using ONLY the Ω Search results provided as reference material; cite them as [網頁 n]. If they do not answer the question, say so plainly. Do not add facts, URLs or dates that are not in the results."
+        : "Ω Search found no indexed pages for this query. Tell the user the index has no matching pages (it only contains crawled sites) and do not invent sources.";
+    }
     if (citations.length) run.emit({ type: "citations", citations });
     messages.push({ role: "user", content: current.length ? current : [{ type: "text", text: "(empty message)" }] });
 
@@ -378,7 +394,7 @@ export class CognitiveCore {
         documents,
         projectInstructions,
         toolsAvailable: toolsAvail,
-        redactionNote: [memoryNote, external && policy.redactForExternal ? "Note: sensitive identifiers in the user's message were masked before sending to you." : ""].filter(Boolean).join("\n") || null,
+        redactionNote: [memoryNote, groundingNote, external && policy.redactForExternal ? "Note: sensitive identifiers in the user's message were masked before sending to you." : ""].filter(Boolean).join("\n") || null,
         allowUi: role === "answer" || role === "reviser" || role === "arbiter" || role === "agent",
         compact: !!model.localSize || (model.contextTokens !== null && model.contextTokens <= 8192),
       });
@@ -391,6 +407,7 @@ export class CognitiveCore {
       localOnly: policy.localOnly,
       inputFiles: files.filter((f) => f.kind === "document" || f.kind === "other").map((f) => ({ name: f.name, path: f.storage_path })),
       searchKnowledge: x.conv.project_id || files.length ? (q, k) => d.files.search(userId, q, { projectId: x.conv.project_id, fileIds: files.map((f) => f.id) }, k) : undefined,
+      searchIndex: async (q, k) => (await d.search.search(q, { limit: k })).results.map((r) => ({ title: r.title, url: r.url, snippet: r.snippet, host: r.host, publishedAt: r.publishedAt, fetchedAt: r.fetchedAt })),
       searchMemory: settings.memoryEnabled ? async (q, k) => (await d.memory.retrieve(userId, q, { k, externalTarget: !policy.localOnly })).map((m) => ({ id: m.id, type: m.type, content: m.content })) : undefined,
     };
     const sc: StrategyContext = {
@@ -428,6 +445,14 @@ export class CognitiveCore {
       case "handoff":
         await runStudio(sc, true);
         break;
+    }
+
+    // Grounded search answers must be traceable: if the model cited none of the retrieved
+    // pages, say so and list the sources that were actually retrieved (deterministic check).
+    const webSources = citations.filter((c) => c.sourceType === "web" && c.url);
+    if (x.body.grounding === "omega_search" && webSources.length && run.finalText.trim() && !/網頁\s*\d|\[\d+\]|https?:\/\//.test(run.finalText)) {
+      run.respond(`\n\n> 注意：模型沒有在回答中標註引用來源。以下是 Ω Search 實際取用的網頁，請自行對照查證：\n${webSources.map((c, i) => `> ${i + 1}. [${c.title}](${c.url})`).join("\n")}`);
+      run.emit({ type: "verification.completed", stepId: "answer", result: { method: "citation_check", verdict: "fail", summary: "回答未引用任何檢索到的網頁；已附上實際來源清單" } });
     }
 
     // ── 8. verify ──

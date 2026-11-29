@@ -491,7 +491,18 @@ export async function registerApiRoutes(f: FastifyInstance, app: App) {
     const conv = await app.conversations.create(userId, { mode, temporary: true, title: "evaluation" });
     const events: StreamEvent[] = [];
     try {
-      await app.core.handle(userId, conv.id, SendMessageBody.parse({ content: prompt, mode }), (e) => events.push(e), signal);
+      // No human is present during an evaluation: every approval (budget, downgrade,
+      // side-effecting tools) is declined, so results measure the system without them.
+      await app.core.handle(
+        userId,
+        conv.id,
+        SendMessageBody.parse({ content: prompt, mode }),
+        (e) => {
+          events.push(e);
+          if (e.type === "approval.required") setTimeout(() => app.approvals.resolve(userId, e.approvalId, "denied"), 0);
+        },
+        signal,
+      );
       return collectSystemRun(events);
     } finally {
       await app.conversations.remove(userId, conv.id);

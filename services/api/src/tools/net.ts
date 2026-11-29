@@ -72,8 +72,8 @@ export async function safeFetch(raw: string, opts: { maxBytes?: number; timeoutM
         chunks.push(value);
       }
     }
-    const body = Buffer.concat(chunks).toString("utf8");
-    return { status: res.status, url: url.toString(), contentType: res.headers.get("content-type") ?? "", body, truncated };
+    const bytes = Buffer.concat(chunks);
+    return { status: res.status, url: url.toString(), contentType: res.headers.get("content-type") ?? "", body: bytes.toString("utf8"), bytes, truncated, headers: res.headers };
   }
   throw new Error("重新導向次數過多");
 }

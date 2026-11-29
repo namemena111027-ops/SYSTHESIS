@@ -72,7 +72,7 @@ export function buildSystemPrompt(c: PromptContext): string {
   if (c.compact) {
     const parts = [IDENTITY_COMPACT, `Language: ${localeInstruction(c.locale)}`];
     if (p.customInstructions.trim()) parts.push(`User instructions: ${p.customInstructions.trim().slice(0, 600)}`);
-    parts.push(roleInstruction(c.role));
+    parts.push(roleInstruction(c.role, true));
     if (c.toolsAvailable?.length) parts.push(`Tools: ${c.toolsAvailable.join(", ")}. Use one when it is needed for accuracy.`);
     if (c.redactionNote) parts.push(c.redactionNote);
     if (c.projectInstructions?.trim()) parts.push(`Project instructions: ${c.projectInstructions.trim().slice(0, 800)}`);
@@ -111,7 +111,31 @@ export function buildSystemPrompt(c: PromptContext): string {
   return parts.join("\n\n");
 }
 
-function roleInstruction(role: StepRole): string {
+/**
+ * Compact role instructions for small local models. Ablation (docs/evaluation-report.md):
+ * with the full arbiter instruction a 1B arbiter copied the "分歧與仲裁" heading and lost
+ * the answer format (council logic-choice 2/12 vs 6/12 for the same model alone).
+ */
+function compactRoleInstruction(role: StepRole): string | null {
+  switch (role) {
+    case "arbiter":
+      return "Role: arbiter. Below are independent analyses of the user's question. Check which reasoning is actually correct (recompute numbers yourself; trust tool-verified evidence over claims). Then answer the user's question yourself, in exactly the format the user asked for. Do not add headings and do not mention the analysts.";
+    case "member":
+      return "Role: analyst. Solve the user's question yourself. Show brief reasoning, then the answer.";
+    case "critic":
+      return "Role: reviewer. Check the draft answer for mistakes (recompute numbers). List concrete errors briefly. If it is correct, output exactly: NO_ISSUES";
+    case "reviser":
+      return "Role: reviser. Write the corrected final answer in the format the user asked for. Output only the answer.";
+    default:
+      return null;
+  }
+}
+
+function roleInstruction(role: StepRole, compact = false): string {
+  if (compact) {
+    const c = compactRoleInstruction(role);
+    if (c) return c;
+  }
   switch (role) {
     case "draft":
       return "Role: drafter. Write your best complete answer to the user's request. A reviewer will check it.";
