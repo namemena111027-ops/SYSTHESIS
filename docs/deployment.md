@@ -29,7 +29,7 @@ SYNTHESIS_IMAGE=ghcr.io/namemena111027-ops/systhesis:v0.2.0 \
 
 映像不包含任何 API 金鑰、使用者資料或模型權重。若 repository 為私有，映像也預設為私有，拉取前需 `docker login ghcr.io`（或在 GitHub 的 Package 設定改為公開）。
 
-發布新版本：`git tag vX.Y.Z && git push origin vX.Y.Z`。在 Actions 頁面手動執行「Release」則只做建置與開機測試，不發布。
+發布新版本：推送版本標籤（`git tag vX.Y.Z && git push origin vX.Y.Z`），或在 Actions 頁面手動執行「Release」並勾選 `publish`、填入版本（由工作流程建立標籤）。手動執行但不勾選 `publish` 時只做建置與開機測試，不發布。
 
 ## 以 Docker Compose 部署
 
