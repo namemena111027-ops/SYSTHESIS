@@ -33,7 +33,7 @@ SYNTHESIS_IMAGE=ghcr.io/namemena111027-ops/systhesis:v0.2.0 \
 
 ## 以 Docker Compose 部署
 
-> ⚠️ `Dockerfile` 與 `infrastructure/docker-compose.yml` 已撰寫，但開發環境沒有 Docker daemon，**尚未實際建置驗證**。第一次使用時請留意建置輸出。
+> `Dockerfile` 已在 GitHub Actions 中實際建置，並以正式模式啟動、通過開機測試（內嵌 PGlite）。搭配 PostgreSQL + pgvector 的 compose 組合尚未實際啟動過，第一次使用時請留意輸出。
 
 ```bash
 cp .env.example .env

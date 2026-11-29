@@ -117,7 +117,7 @@
 | 帳號、Session、CSRF、CSP、速率限制、加密金鑰庫 | 正式測試通過 |
 | MFA、OAuth、裝置管理、電子郵件驗證 | 尚未開發 |
 | CI（GitHub Actions：typecheck、API／前端／schema 測試、建置） | 正式測試通過：GitHub 上每次推送都執行，前 8 次全部成功 |
-| Dockerfile／docker-compose | 建置與開機測試改由 GitHub Actions `release.yml` 執行（首次試跑進行中，結果將更新於此）；本地環境無 Docker daemon |
+| Dockerfile／docker-compose | 正式測試通過（映像）：GitHub Actions 建置映像並以正式模式啟動測試（健康檢查、`/search`、註冊、Ω 政策、預設 Ω MAX）通過；docker-compose 搭配 PostgreSQL 的完整組合尚未實際啟動過 |
 | 正式部署網址 | 尚未部署（沒有雲端部署憑證）；本機可完整執行 |
 | 新 GitHub Repository | 未建立：本工作階段的 GitHub 權限只限既有 repository，持續在既有分支開發，不覆蓋既有網站 |
 
