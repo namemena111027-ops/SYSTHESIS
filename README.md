@@ -66,6 +66,19 @@ pnpm dev            # API http://127.0.0.1:8787 ・ Web http://127.0.0.1:5173
 - **營運者贊助**（使用者免費）：在伺服器設定 `SPONSORED_OPENAI_API_KEY`、`SPONSORED_ANTHROPIC_API_KEY`…與 `SPONSORED_DAILY_USD`（每日平台預算）、`SPONSORED_PER_USER_DAILY_USD`（每人公平分配）。
 - **使用者自己的金鑰**：設定 → 模型與資源，貼上金鑰並勾選同意由該供應商向你收費。
 
+## 從 GitHub 發布的映像執行
+
+每個版本標籤都會在 GitHub Actions 中測試、建置映像、以正式模式啟動並驗證後，才發布到 GitHub Container Registry 與 Releases：
+
+```bash
+cp .env.example .env   # 填入 SYNTHESIS_MASTER_KEY（openssl rand -hex 32）與 POSTGRES_PASSWORD
+SYNTHESIS_IMAGE=ghcr.io/namemena111027-ops/systhesis:v0.2.0 \
+  docker compose -f infrastructure/docker-compose.release.yml --env-file .env up -d
+# 開啟 http://localhost:8787
+```
+
+GitHub 本身無法執行後端（Pages 只能放靜態檔案），所以「部署」需要一台能跑 Docker 的主機。
+
 ## 測試
 
 ```bash

@@ -116,7 +116,8 @@
 | C 型連續圓角 | 可執行核心（支援 `corner-shape: squircle` 的瀏覽器；其餘為一般圓角，不宣稱為 squircle） |
 | 帳號、Session、CSRF、CSP、速率限制、加密金鑰庫 | 正式測試通過 |
 | MFA、OAuth、裝置管理、電子郵件驗證 | 尚未開發 |
-| Dockerfile／docker-compose／CI | 已撰寫，**未建置驗證**（本環境無 Docker daemon） |
+| CI（GitHub Actions：typecheck、API／前端／schema 測試、建置） | 正式測試通過：GitHub 上每次推送都執行，前 8 次全部成功 |
+| Dockerfile／docker-compose | 建置與開機測試改由 GitHub Actions `release.yml` 執行（首次試跑進行中，結果將更新於此）；本地環境無 Docker daemon |
 | 正式部署網址 | 尚未部署（沒有雲端部署憑證）；本機可完整執行 |
 | 新 GitHub Repository | 未建立：本工作階段的 GitHub 權限只限既有 repository，持續在既有分支開發，不覆蓋既有網站 |
 

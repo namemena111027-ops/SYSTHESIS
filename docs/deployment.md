@@ -11,7 +11,25 @@
 | 本地推論服務（`services/local-inference`） | 選用 | 也可改指向 Ollama / vLLM / LM Studio 的 OpenAI 相容端點 |
 | 反向代理（TLS） | 正式環境需要 | 設定 `TRUST_PROXY=1`、`COOKIE_SECURE=true`、`PUBLIC_ORIGIN` |
 
-GitHub Pages 之類的靜態主機**不能**單獨承載 SYNTHESIS：它需要後端、資料庫、SSE 與（選用的）推論服務。
+GitHub Pages 之類的靜態主機**不能**單獨承載 SYNTHESIS：它需要後端、資料庫、SSE 與（選用的）推論服務。GitHub 上提供的是**原始碼、自動測試、經過開機測試的容器映像（GitHub Container Registry）與版本發布**；實際執行需要一台主機（VPS、雲端 VM 或自己的電腦）。
+
+## 從 GitHub 發布的映像部署（建議）
+
+每個版本標籤（例如 `v0.2.0`）會由 `.github/workflows/release.yml` 自動：執行完整測試 → 建置映像 → **以正式模式啟動映像並測試**（健康檢查、`/search` 深層連結、註冊、Ω 政策、預設 Ω MAX）→ 通過後才推送到 `ghcr.io/namemena111027-ops/systhesis` 並建立 GitHub Release。
+
+```bash
+# 從 Release 頁面下載 docker-compose.release.yml 與 .env.example
+cp .env.example .env    # 填入 SYNTHESIS_MASTER_KEY（openssl rand -hex 32）、POSTGRES_PASSWORD、PUBLIC_ORIGIN
+SYNTHESIS_IMAGE=ghcr.io/namemena111027-ops/systhesis:v0.2.0 \
+  docker compose -f docker-compose.release.yml --env-file .env up -d
+# 選用：本地模型（CPU）
+SYNTHESIS_IMAGE=ghcr.io/namemena111027-ops/systhesis:v0.2.0 \
+  docker compose -f docker-compose.release.yml --env-file .env --profile local up -d
+```
+
+映像不包含任何 API 金鑰、使用者資料或模型權重。若 repository 為私有，映像也預設為私有，拉取前需 `docker login ghcr.io`（或在 GitHub 的 Package 設定改為公開）。
+
+發布新版本：`git tag vX.Y.Z && git push origin vX.Y.Z`。在 Actions 頁面手動執行「Release」則只做建置與開機測試，不發布。
 
 ## 以 Docker Compose 部署
 
