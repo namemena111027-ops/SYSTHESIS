@@ -1,0 +1,55 @@
+# Run a published SYNTHESIS Ω image (no local build):
+#   cp .env.example .env   # set SYNTHESIS_MASTER_KEY (openssl rand -hex 32) and POSTGRES_PASSWORD
+#   SYNTHESIS_IMAGE=ghcr.io/namemena111027-ops/systhesis:latest \
+#     docker compose -f docker-compose.release.yml --env-file .env up -d
+#   # optional local models (CPU llama.cpp):  ... --profile local up -d
+name: synthesis
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: synthesis
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: synthesis
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U synthesis"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    image: ${SYNTHESIS_IMAGE:-ghcr.io/namemena111027-ops/systhesis:latest}
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://synthesis:${POSTGRES_PASSWORD}@postgres:5432/synthesis
+      SYNTHESIS_MASTER_KEY: ${SYNTHESIS_MASTER_KEY:?set SYNTHESIS_MASTER_KEY}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+      LOCAL_INFERENCE_URL: http://local-inference:8088/v1
+      SANDBOX_NETWORK_ISOLATION: ${SANDBOX_NETWORK_ISOLATION:-required}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      SPONSORED_DAILY_USD: ${SPONSORED_DAILY_USD:-0}
+    volumes: [appdata:/data]
+    ports: ["${PORT:-8787}:8787"]
+    restart: unless-stopped
+
+  local-inference:
+    profiles: ["local"]
+    image: ${SYNTHESIS_IMAGE:-ghcr.io/namemena111027-ops/systhesis:latest}
+    command: ["npx", "tsx", "services/local-inference/src/server.ts"]
+    environment:
+      LOCAL_INFERENCE_HOST: 0.0.0.0
+      LOCAL_MODELS_DIR: /models
+      LOCAL_INFERENCE_PRELOAD: ${LOCAL_INFERENCE_PRELOAD:-llama-3.2-1b-instruct}
+      LOCAL_INFERENCE_TOKEN: ${LOCAL_INFERENCE_TOKEN:-}
+    volumes: [models:/models]
+    expose: ["8088"]
+    restart: unless-stopped
+
+volumes:
+  pgdata: {}
+  appdata: {}
+  models: {}

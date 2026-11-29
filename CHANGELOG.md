@@ -11,7 +11,7 @@
 - New providers/models: xAI Grok 4.7/4.3, Claude Fable 5.2, Gemini 4 Neon, Meta Muse Wonder 1.0.
 - Ω Search: robots.txt-respecting crawler, hybrid BM25 + vector index, operators, AI answer with citation check, compare/primary views, relevance evaluation (NDCG/MRR/Recall/P@5).
 - Model Discovery Service; Ω Live push-to-talk with local Whisper; open-discussion persona and evaluation; product policy file; Ω brand.
-- Fixes: see docs/bug-report.md (Ω1–Ω13).
+- Fixes: see docs/bug-report.md (Ω1–Ω15).
 
 ## 0.1.0 — 2026-11-28
 
