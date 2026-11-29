@@ -42,6 +42,20 @@ function ModelList() {
   );
   return (
     <>
+      {(() => {
+        const local = data.filter((m) => m.local && m.modalities.output.includes("text") && m.providerId === "local");
+        const cloudOff = data.filter((m) => !m.local && !m.available).length;
+        const localOk = local.some((m) => m.available);
+        return (
+          <div className={`notice small ${localOk ? "" : "warn"}`} style={{ marginBottom: 12 }}>
+            <Icon.info size={16} />
+            <div>
+              <div><strong>本地模型：</strong>{localOk ? `${local.filter((m) => m.available).length} 個可用（在這台伺服器上執行，免費）` : local[0]?.unavailableReason ?? "沒有設定本地模型"}</div>
+              {cloudOff > 0 && <div><strong>雲端模型：</strong>{cloudOff} 個不可用是預期狀態——需要你的 API 金鑰（並在「設定 → 模型與資源」同意付費）或營運者提供的贊助額度；SYNTHESIS 不會在未經同意下使用付費服務。</div>}
+            </div>
+          </div>
+        );
+      })()}
       <div className="row" style={{ marginBottom: 12 }}>
         <span className="small muted">{data.filter((m) => m.available).length} / {data.length} 個模型目前可用</span>
         <span className="spacer" />

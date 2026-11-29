@@ -1,38 +1,31 @@
 #!/usr/bin/env bash
 # One-time setup for a Codespace (or any Debian-based dev container).
-set -euo pipefail
+# Optional steps warn and continue; required steps (dependencies, models, web build) stop the script.
+set -uo pipefail
 cd "$(dirname "$0")/.."
 SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
+fail() { echo "✗ $1"; exit 1; }
 
-echo "── system packages (ffmpeg for video, python venv for the code sandbox)"
-if ! command -v ffmpeg >/dev/null || ! python3 -c "import venv" 2>/dev/null; then
-  $SUDO apt-get update -y && $SUDO apt-get install -y --no-install-recommends ffmpeg python3-venv
+echo "── system packages (optional: ffmpeg for video analysis, python venv for the code sandbox)"
+if ! command -v ffmpeg >/dev/null || ! python3 -c "import ensurepip" 2>/dev/null; then
+  $SUDO apt-get update -y || echo "   ! apt-get update reported errors; trying to install anyway"
+  $SUDO apt-get install -y --no-install-recommends ffmpeg python3-venv || echo "   ! could not install ffmpeg/python3-venv: video analysis or code execution will be unavailable"
 fi
 
-echo "── pnpm and dependencies"
-command -v pnpm >/dev/null || npm install -g pnpm@10.28.0
-pnpm install --frozen-lockfile
+echo "── pnpm and dependencies (required)"
+command -v pnpm >/dev/null || npm install -g pnpm@10.28.0 || fail "could not install pnpm"
+pnpm install --frozen-lockfile || fail "pnpm install failed"
 
-echo "── Python sandbox environment"
-[ -x data/sandbox-venv/bin/python ] || python3 -m venv data/sandbox-venv
-data/sandbox-venv/bin/pip install --quiet numpy sympy pandas matplotlib
+echo "── Python sandbox (optional)"
+if [ -x data/sandbox-venv/bin/python ] || python3 -m venv data/sandbox-venv; then
+  data/sandbox-venv/bin/pip install --quiet numpy sympy pandas matplotlib || echo "   ! sandbox packages failed to install"
+else
+  echo "   ! python venv unavailable: the code sandbox will be disabled"
+fi
 
-echo "── local open-weight models (allowlisted URLs, SHA-256 verified; licences in THIRD_PARTY_NOTICES.md)"
-mkdir -p data/models
-node -e '
-  const src = require("fs").readFileSync("services/local-inference/src/catalog.ts", "utf8");
-  for (const m of src.matchAll(/file: "([^"]+)",\s*url: "([^"]+)",\s*sha256: "([0-9a-f]{64})"/g)) console.log(m[1], m[2], m[3]);
-' | while read -r file url sum; do
-  if [ -f "data/models/$file" ] && echo "$sum  data/models/$file" | sha256sum -c --status; then
-    echo "   $file already present"
-    continue
-  fi
-  echo "   downloading $file"
-  curl -fL --retry 3 --progress-bar -o "data/models/$file.part" "$url"
-  echo "$sum  data/models/$file.part" | sha256sum -c --status || { echo "   checksum mismatch for $file"; rm -f "data/models/$file.part"; exit 1; }
-  mv "data/models/$file.part" "data/models/$file"
-done
+echo "── local open-weight models (required for answers without API keys)"
+bash .devcontainer/models.sh || fail "local models are missing; re-run: bash .devcontainer/models.sh"
 
-echo "── build the web app"
-pnpm --filter @synthesis/web build
+echo "── web app build (required)"
+pnpm --filter @synthesis/web build || fail "web build failed"
 echo "── setup complete"

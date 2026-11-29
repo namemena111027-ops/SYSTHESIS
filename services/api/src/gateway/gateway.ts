@@ -125,7 +125,16 @@ export class ModelGateway {
     if (def.kind === "native_apple") return { status: "unsupported", billing: null, detail: "需要在支援 Apple Intelligence 的裝置上以原生 App 呼叫；網頁伺服器無法使用", pool: null };
     if (def.kind === "handoff") return { status: "authorization_required", billing: null, detail: "沒有官方授權的 API：SYNTHESIS 產生提示詞，由你在官方服務執行（人工交接）", pool: null };
     if (providerId === "local") {
-      if (!(await this.probeLocal(userId)).ok) return { status: "offline", billing: null, detail: "本地推論服務沒有回應", pool: null };
+      if (!(await this.probeLocal(userId)).ok)
+        return {
+          status: "offline",
+          billing: null,
+          // In GitHub Codespaces the fix is one command; elsewhere, start the local inference service.
+          detail: process.env.CODESPACES === "true"
+            ? "本地推論服務沒有回應：在 Codespace 的終端機執行 bash .devcontainer/start.sh（會檢查模型檔、啟動服務並等它就緒），再重新整理此頁"
+            : "本地推論服務沒有回應：請啟動本地推論服務（pnpm dev:local-inference，或 docker compose 的 local profile）",
+          pool: null,
+        };
       const st = this.scheduler.statsFor("local");
       const busy = st && st.active >= st.capacity;
       return { status: busy ? "queued" : "local", billing: "local", detail: busy ? `本地運算忙碌中：${st.active}/${st.capacity} 使用中、${st.waiting} 個請求排隊（公平輪替）` : "在你控制的硬體上執行，免費", pool: "local" };
